@@ -379,14 +379,12 @@ npx shadcn-ui@latest add button card select slider checkbox badge dialog sheet d
 - Mini Leaflet map
 - Compare với similar rooms
 
-#### 6.4 Export Features
+#### 6.4 Export & Sharing
 **File**: `components/dashboard/export.tsx`
-- Export CSV
 - Export PDF
 - Share link
 
 **Implementation**:
-- CSV: Generate blob từ filtered data
 - PDF: Use jsPDF hoặc html2canvas
 - Share: Copy URL with query params
 
@@ -501,7 +499,7 @@ rental-dashboard/
 9. Phase 3.1-3.3: Amenities Analysis
 10. Phase 4.1-4.3: Flood Risk Analysis
 11. Phase 6.2: Search Feature
-12. Phase 6.4: Export CSV
+12. Phase 6.4: Export & Sharing
 
 ### Sprint 4: Advanced Features (Week 7-8)
 13. Phase 5.2: Clustering

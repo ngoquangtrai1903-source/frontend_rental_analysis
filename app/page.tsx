@@ -44,7 +44,6 @@ import {
   ChevronLeft,
   ChevronRight,
   CircleHelp,
-  Download,
   Filter,
   Home,
   LayoutDashboard,
@@ -52,7 +51,6 @@ import {
   Menu,
   MoreHorizontal,
   RotateCcw,
-  Search,
   Settings2,
   ShieldAlert,
   ShieldCheck,
@@ -63,11 +61,11 @@ import {
   LogOut,
   Trash2,
   Scale,
+  LockKeyhole,
   PanelLeftClose,
   PanelLeftOpen
 } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
-import { fetchAllRecords, toCsv } from '@/lib/csv'
 import PrivacyPolicyModal from './components/PrivacyPolicyModal'
 import OAuthConsentModal, { getStoredOAuthConsent, clearOAuthConsent } from './components/OAuthConsentModal'
 
@@ -113,6 +111,23 @@ function getProfileAvatarUrl(user: {
   }
 
   return null
+}
+
+function RentIQLogoMark({ size }: { size: number }) {
+  return (
+    <svg
+      aria-hidden="true"
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+    >
+      <path d="M3.5 10.4 12 3.7l8.5 6.7" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M5.8 9.7v10.1h12.4V9.7" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M9 19.8v-5.4h6v5.4" stroke="currentColor" strokeWidth="1.9" strokeLinejoin="round" />
+      <path d="M9.3 12.2v-1.6m2.7 1.6V9.4m2.7 2.8V8.2" stroke="#bfe3ff" strokeWidth="1.4" strokeLinecap="round" />
+    </svg>
+  )
 }
 
 function ProfileAvatar({
@@ -248,6 +263,7 @@ export default function DashboardPage() {
   const [accountMenuOpen, setAccountMenuOpen] = useState(false)
   const [workspaceMenuOpen, setWorkspaceMenuOpen] = useState(false)
   const [userEmail, setUserEmail] = useState<string | null>(null)
+  const [authInitialized, setAuthInitialized] = useState(false)
   const [userAvatarUrl, setUserAvatarUrl] = useState<string | null>(() => {
     try {
       return localStorage.getItem('rentiq.user.avatar.v1') || null
@@ -388,6 +404,7 @@ export default function DashboardPage() {
         const { data, error } = await supabase.auth.getSession()
         if (!mounted) return
         if (error) throw error
+        setAuthInitialized(true)
         if (hadSession && !data.session && !signingOut.current) setAuthMessage('Phiên đăng nhập đã kết thúc. Vui lòng đăng nhập lại.')
         hadSession = Boolean(data.session)
         const email = data.session?.user.email ?? null
@@ -411,12 +428,16 @@ export default function DashboardPage() {
         }
       } catch (error) {
         console.error('Failed to read Supabase auth session:', error)
-        if (mounted) setAuthMessage('Không thể kiểm tra phiên đăng nhập. Kiểm tra kết nối hoặc đăng nhập lại.')
+        if (mounted) {
+          setAuthMessage('Không thể kiểm tra phiên đăng nhập. Kiểm tra kết nối hoặc đăng nhập lại.')
+          setAuthInitialized(true)
+        }
       }
     }
     void checkSession()
     const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
       if (!mounted) return
+      setAuthInitialized(true)
       if (event === 'SIGNED_OUT' && hadSession && !signingOut.current) setAuthMessage('Phiên đăng nhập đã kết thúc. Vui lòng đăng nhập lại.')
       hadSession = Boolean(session)
       const email = session?.user?.email ?? null
@@ -580,11 +601,8 @@ export default function DashboardPage() {
   const [filtering, setFiltering] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [lastRefreshAt, setLastRefreshAt] = useState<Date | null>(null)
-  const [exporting, setExporting] = useState(false)
-  const [exportMessage, setExportMessage] = useState('')
   const [selectedListing, setSelectedListing] = useState<RentalRecord | null>(null)
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
-  const searchInputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     try {
@@ -607,13 +625,10 @@ export default function DashboardPage() {
     })
   }, [])
 
-  // Global Cmd+K / Ctrl+K shortcut to focus search, Escape to close overlays
+  // Escape closes open overlays.
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault()
-        searchInputRef.current?.focus()
-      } else if (e.key === 'Escape') {
+      if (e.key === 'Escape') {
         setFilterOpen(false)
         setSelectedListing(null)
       }
@@ -830,7 +845,7 @@ export default function DashboardPage() {
       <main className="app-shell">
         <aside className="sidebar">
           <div className="brand">
-            <div className="brand-mark"><Sparkles size={18} /></div>
+            <div className="brand-mark"><RentIQLogoMark size={18} /></div>
             <span>Rent<span className="brand-accent">IQ</span></span>
           </div>
           <div className="workspace-label">{lang === 'en' ? 'RENTAL MARKET' : 'THỊ TRƯỜNG CHO THUÊ'}</div>
@@ -861,7 +876,7 @@ export default function DashboardPage() {
       <aside className={`sidebar ${sidebarCollapsed ? 'collapsed' : ''}`}>
         <div className="sidebar-header-row">
           <div className="brand">
-            <div className="brand-mark"><Sparkles size={18} /></div>
+            <div className="brand-mark"><RentIQLogoMark size={18} /></div>
             <span>Rent<span className="brand-accent">IQ</span></span>
           </div>
           <button
@@ -905,16 +920,18 @@ export default function DashboardPage() {
           <button className="nav-item" onClick={openSettings} title={sidebarCollapsed ? (lang === 'en' ? 'Settings' : 'Cài đặt') : undefined}><Settings2 size={18} /><span>{lang === 'en' ? 'Settings' : 'Cài đặt'}</span></button>
           <button className="nav-item" onClick={openHelp} title={sidebarCollapsed ? (lang === 'en' ? 'Help' : 'Trợ giúp') : undefined}><CircleHelp size={18} /><span>{lang === 'en' ? 'Help' : 'Trợ giúp'}</span></button>
           <button className="nav-item" onClick={() => openPrivacy()} title={lang === 'en' ? 'Privacy Policy (Law 91/2025)' : 'Chính sách bảo mật (Luật 91/2025)'}><ShieldCheck size={18} /><span>{lang === 'en' ? 'Privacy Policy' : 'Chính sách bảo mật'}</span></button>
-          <button className={`user-card ${accountMenuOpen ? 'selected' : ''}`} aria-label="Mở menu tài khoản" title={sidebarCollapsed ? (userEmail || (lang === 'en' ? 'Account' : 'Tài khoản')) : undefined} onClick={() => setAccountMenuOpen((open) => !open)}>
-            <span className="user-avatar">
-              <ProfileAvatar url={userAvatarUrl} email={userEmail} />
-            </span>
-            <span>
-              <strong>{userEmail ? userEmail.split('@')[0] : 'Chưa đăng nhập'}</strong>
-              <small>{userEmail || 'Tài khoản Google'}</small>
-            </span>
+          {userEmail && (
+            <button className={`user-card ${accountMenuOpen ? 'selected' : ''}`} aria-label="Mở menu tài khoản" title={sidebarCollapsed ? userEmail : undefined} onClick={() => setAccountMenuOpen((open) => !open)}>
+              <span className="user-avatar">
+                <ProfileAvatar url={userAvatarUrl} email={userEmail} />
+              </span>
+              <span>
+                <strong>{userEmail.split('@')[0]}</strong>
+                <small>{userEmail}</small>
+              </span>
               <MoreHorizontal size={17} />
-          </button>
+            </button>
+          )}
         </div>
       </aside>
 
@@ -922,7 +939,7 @@ export default function DashboardPage() {
       <section className="content">
         <header className="topbar">
           <div className="mobile-brand">
-            <div className="brand-mark"><Sparkles size={16} /></div>
+            <div className="brand-mark"><RentIQLogoMark size={16} /></div>
             <strong>Rent<span className="brand-accent">IQ</span></strong>
           </div>
           <div className="breadcrumb">
@@ -941,17 +958,6 @@ export default function DashboardPage() {
               <span className="lang-sep">/</span>
               <span className={lang === 'en' ? 'lang-active' : ''}>EN</span>
             </button>
-            <div className="search-box">
-              <Search size={16} />
-              <input
-                ref={searchInputRef}
-                aria-label={lang === 'en' ? 'Search area or category' : 'Tìm khu vực hoặc loại hình'}
-                placeholder={lang === 'en' ? 'Search area, category...' : 'Tìm khu vực, loại hình...'}
-                value={searchInput}
-                onChange={(e) => setSearchInput(e.target.value)}
-              />
-              <kbd>⌘K</kbd>
-            </div>
             <button
               type="button"
               className={`button topbar-filter-btn ${filterOpen ? 'primary' : 'secondary'}`}
@@ -967,16 +973,34 @@ export default function DashboardPage() {
             </button>
             <button className="icon-button" aria-label={lang === 'en' ? 'Notifications' : 'Thông báo'} title={lang === 'en' ? 'Data status' : 'Trạng thái dữ liệu'} onClick={() => setNotificationsOpen(!notificationsOpen)}><Bell size={18} /><i /></button>
             <div className="account-menu-anchor" ref={accountMenuRef}>
-              <button
-                className="top-avatar"
-                aria-label="Mở menu tài khoản"
-                title={userEmail ? `Tài khoản: ${userEmail}` : 'Mở menu tài khoản'}
-                aria-expanded={accountMenuOpen}
-                aria-haspopup="menu"
-                onClick={() => setAccountMenuOpen((open) => !open)}
-              >
-                <ProfileAvatar url={userAvatarUrl} email={userEmail} />
-              </button>
+              {userEmail ? (
+                <button
+                  className="top-avatar"
+                  aria-label={lang === 'en' ? 'Open account menu' : 'Mở menu tài khoản'}
+                  title={`Tài khoản: ${userEmail}`}
+                  aria-expanded={accountMenuOpen}
+                  aria-haspopup="menu"
+                  onClick={() => setAccountMenuOpen((open) => !open)}
+                >
+                  <ProfileAvatar url={userAvatarUrl} email={userEmail} />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="auth-signin-button"
+                  disabled={authLoading}
+                  onClick={handleSignInClick}
+                  aria-label={lang === 'en' ? 'Sign in with Google' : 'Đăng nhập bằng Google'}
+                  title={lang === 'en' ? 'Sign in with Google' : 'Đăng nhập bằng Google'}
+                >
+                  <span className="auth-signin-icon"><LogIn size={15} /></span>
+                  <span className="auth-signin-label">
+                    {authLoading
+                      ? (lang === 'en' ? 'Connecting…' : 'Đang kết nối…')
+                      : (lang === 'en' ? 'Sign in' : 'Đăng nhập')}
+                  </span>
+                </button>
+              )}
               {accountMenuOpen && (
                 <div className="sidebar-popover account-popover" role="menu">
                   {userEmail ? (
@@ -1125,67 +1149,9 @@ export default function DashboardPage() {
               >
                 <Sparkles size={16} /> {lang === 'en' ? 'AI Price Prediction' : 'Dự đoán giá AI'}
               </button>
-              <button
-                className="button secondary"
-                disabled={exporting}
-                onClick={async () => {
-                  setExporting(true)
-                  setExportMessage('')
-                  try {
-                    const params = new URLSearchParams(filterQueryString)
-                    params.set('sortBy', sortBy)
-                    params.set('ascending', String(ascending))
-                    const allRecords = await fetchAllRecords<RentalRecord>(params.toString())
-
-                    const datePart = startDate && endDate
-                      ? `${startDate}_${lang === 'en' ? 'to' : 'den'}_${endDate}`
-                      : startDate
-                      ? `${lang === 'en' ? 'from' : 'tu'}_${startDate}`
-                      : endDate
-                      ? `${lang === 'en' ? 'to' : 'den'}_${endDate}`
-                      : (lang === 'en' ? 'all_time' : 'tat_ca')
-                    const exportFileName = `rental_export_${datePart}.csv`
-
-                    const csv = toCsv([
-                      [
-                        lang === 'en' ? 'Posted Date' : 'Ngày đăng',
-                        lang === 'en' ? 'Ward' : 'Khu vực',
-                        lang === 'en' ? 'Category' : 'Loại hình',
-                        lang === 'en' ? 'Price (VND)' : 'Giá (VNĐ)',
-                        lang === 'en' ? 'Size (m²)' : 'Diện tích (m²)'
-                      ],
-                      ...allRecords.map(r => [
-                        r.posted_date ? r.posted_date.slice(0, 10) : '',
-                        r.ward_name,
-                        r.category_name,
-                        r.price_vnd,
-                        r.size_m2
-                      ])
-                    ])
-                    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }))
-                    const a = document.createElement('a')
-                    a.href = url
-                    a.download = exportFileName
-                    document.body.appendChild(a)
-                    a.click()
-                    a.remove()
-                    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
-                    setExportMessage(lang === 'en'
-                      ? `Exported ${allRecords.length.toLocaleString('en-US')} listings to "${exportFileName}".`
-                      : `Đã xuất ${allRecords.length.toLocaleString('vi-VN')} tin vào tệp "${exportFileName}".`)
-                  } catch (error) {
-                    setExportMessage(error instanceof Error ? error.message : (lang === 'en' ? 'Failed to export CSV. Please try again.' : 'Không thể xuất CSV. Vui lòng thử lại.'))
-                  } finally {
-                    setExporting(false)
-                  }
-                }}
-              >
-                <Download size={16} /> {exporting ? (lang === 'en' ? 'Exporting…' : 'Đang xuất…') : (lang === 'en' ? 'Export CSV' : 'Xuất CSV')}
-              </button>
             </div>
           </div>
 
-          {exportMessage && <p role="status">{exportMessage}</p>}
           {errorMessage && (
             <div style={{
               marginTop: '16px',
@@ -1376,7 +1342,49 @@ export default function DashboardPage() {
           )}
 
           {activeNav === 'Dự đoán giá AI' && (
-            <PricePredictionView lang={lang} />
+            !authInitialized ? (
+              <section className="ai-prediction-access ai-prediction-access--loading" role="status" aria-live="polite">
+                <span className="pulse-spinner" />
+                <p>{lang === 'en' ? 'Checking your sign-in status…' : 'Đang kiểm tra trạng thái đăng nhập…'}</p>
+              </section>
+            ) : userEmail ? (
+              <PricePredictionView lang={lang} />
+            ) : (
+              <section className="ai-prediction-access" aria-labelledby="ai-access-title">
+                <div className="ai-access-story">
+                  <div className="ai-access-icon" aria-hidden="true"><Sparkles size={20} /></div>
+                  <p className="ai-access-kicker">{lang === 'en' ? 'RentIQ price model' : 'Mô hình định giá RentIQ'}</p>
+                  <h2 id="ai-access-title">
+                    {lang === 'en' ? 'Estimate rent with local context' : 'Ước tính giá thuê theo bối cảnh địa phương'}
+                  </h2>
+                  <p className="ai-access-description">
+                    {lang === 'en'
+                      ? 'The prediction model combines property details with nearby amenities and Da Nang area patterns.'
+                      : 'Mô hình kết hợp đặc điểm căn nhà với tiện ích lân cận và đặc trưng từng khu vực tại Đà Nẵng.'}
+                  </p>
+                </div>
+                <div className="ai-access-panel">
+                  <div className="ai-access-lock" aria-hidden="true"><LockKeyhole size={18} /></div>
+                  <h3>{lang === 'en' ? 'Sign in to use the model' : 'Đăng nhập để dùng mô hình'}</h3>
+                  <p>
+                    {lang === 'en'
+                      ? 'Your other dashboard views remain available without signing in.'
+                      : 'Các nội dung khác trên bảng điều khiển vẫn xem được mà không cần đăng nhập.'}
+                  </p>
+                  <button
+                    type="button"
+                    className="button primary ai-access-button"
+                    onClick={handleSignInClick}
+                    disabled={authLoading}
+                  >
+                    <LogIn size={16} />
+                    {authLoading
+                      ? (lang === 'en' ? 'Connecting…' : 'Đang kết nối…')
+                      : (lang === 'en' ? 'Sign in with Google' : 'Đăng nhập bằng Google')}
+                  </button>
+                </div>
+              </section>
+            )
           )}
 
           {activeNav === 'Tổng quan' && (
@@ -1582,7 +1590,6 @@ export default function DashboardPage() {
               </>
             </>
           )}
-          
         </div>
       </section>
 

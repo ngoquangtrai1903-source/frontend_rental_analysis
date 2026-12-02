@@ -366,7 +366,7 @@ export function FilterDrawer(props: FilterSystemProps) {
           {/* 1. Property Category */}
           <div className="drawer-section">
             <span className="drawer-section-title">{isEn ? 'Property type' : 'Loại hình bất động sản'}</span>
-            <div className="drawer-chips">
+            <div className="drawer-chips drawer-chips--three">
               <button
                 type="button"
                 className={`drawer-chip ${categoryFilter === '' ? 'active' : ''}`}
@@ -408,7 +408,7 @@ export function FilterDrawer(props: FilterSystemProps) {
           {/* 3. Price Range */}
           <div className="drawer-section">
             <span className="drawer-section-title">{isEn ? 'Monthly rent' : 'Khoảng giá thuê'}</span>
-            <div className="drawer-chips">
+            <div className="drawer-chips drawer-chips--three">
               {PRICE_PILLS.map((p) => (
                 <button
                   key={p.value}
@@ -425,7 +425,7 @@ export function FilterDrawer(props: FilterSystemProps) {
           {/* 4. Size Range */}
           <div className="drawer-section">
             <span className="drawer-section-title">{isEn ? 'Area size' : 'Diện tích'}</span>
-            <div className="drawer-chips">
+            <div className="drawer-chips drawer-chips--center-last">
               {SIZE_PILLS.map((s) => (
                 <button
                   key={s.value}
@@ -442,7 +442,7 @@ export function FilterDrawer(props: FilterSystemProps) {
           {/* 5. Furnishing */}
           <div className="drawer-section">
             <span className="drawer-section-title">{isEn ? 'Furnishing' : 'Tình trạng nội thất'}</span>
-            <div className="drawer-chips">
+            <div className="drawer-chips drawer-chips--center-last">
               <button
                 type="button"
                 className={`drawer-chip ${furnishingFilter === '' ? 'active' : ''}`}
