@@ -13,7 +13,7 @@ const guidesVi: GuideItem[] = [
     "steps": [
       "Xem số tin, giá thuê và diện tích trong bộ lọc hiện tại.",
       "Xem biến động giá theo thời gian và so sánh các khu vực.",
-      "Sắp xếp, chuyển trang hoặc xuất danh sách tin đăng."
+      "Sắp xếp và chuyển trang qua các tin đăng."
     ]
   },
   {
@@ -60,7 +60,7 @@ const guidesEn: GuideItem[] = [
     "steps": [
       "Review listing counts, rents and sizes within your filters.",
       "Compare rents over time and across areas.",
-      "Sort, page through or export the listings."
+      "Sort and page through the listings."
     ]
   },
   {
@@ -158,18 +158,16 @@ export default function DashboardHelp({ activeNav, lang = 'vi' }: { activeNav: s
         </ul>
       </details>
       <details>
-        <summary>{isEn ? 'Export CSV, Data Updates & Account' : 'Xuất CSV, cập nhật dữ liệu và tài khoản'}</summary>
+        <summary>{isEn ? 'Data Updates & Account' : 'Dữ liệu & tài khoản'}</summary>
         <ul>
           {isEn ? (
             <>
-              <li>CSV export downloads all matching records matching active filters across all pages, not just the currently viewed page.</li>
               <li>Click the bell icon to inspect latest sync status, refresh errors, and the Refresh Now button.</li>
               <li>In Settings, enable auto-refresh to periodically pull fresh data every 60 seconds after initial load.</li>
               <li>Open the account menu to sign in with Google or sign out. Re-authenticate if your session expires.</li>
             </>
           ) : (
             <>
-              <li>Xuất CSV tải toàn bộ kết quả theo bộ lọc lúc bấm xuất, không chỉ trang đang xem. Chờ thông báo số tin đã xuất hoặc lỗi.</li>
               <li>Mở chuông thông báo để xem lần tải tổng quan thành công gần nhất, lỗi tải và nút Làm mới ngay. Đây không phải thời điểm nguồn tin được thu thập.</li>
               <li>Trong Cài đặt, bật tự động làm mới để tải lại tổng quan sau 60 giây tính từ khi tải xong. Chế độ tối và lựa chọn này được lưu trên trình duyệt nếu bộ nhớ được cho phép.</li>
               <li>Mở menu tài khoản để đăng nhập Google hoặc đăng xuất. Nếu phiên kết thúc hoặc đăng nhập lỗi, dùng nút Đăng nhập lại trong thông báo.</li>

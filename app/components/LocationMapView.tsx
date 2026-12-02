@@ -51,8 +51,8 @@ export default function LocationMapView({
         <div>
           <h2>
             {isEn
-              ? 'Coordinate Distribution & Citywide Rental Map'
-              : 'Bản Đồ Phân Bố Toạ Độ & Tin Cho Thuê Toàn Thành Phố'}
+              ? 'Da Nang Rental Map'
+              : 'Bản đồ giá thuê Đà Nẵng'}
           </h2>
         </div>
         <span className="analysis-status">
@@ -71,6 +71,16 @@ export default function LocationMapView({
           <button type="button" className="button secondary" onClick={() => void refetch()}>
             {isEn ? 'Retry' : 'Thử tải lại'}
           </button>
+        </div>
+      )}
+
+      {!loading && !error && points.length === 0 && (
+        <div role="status" className="card" style={{ padding: '14px 18px', color: 'var(--muted)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <span>
+            {isEn
+              ? 'No map coordinates match the active filters. Try widening your price, size, or ward filter.'
+              : 'Không có toạ độ nào khớp với bộ lọc hiện tại. Hãy thử nới rộng khoảng giá, diện tích hoặc khu vực.'}
+          </span>
         </div>
       )}
 
@@ -205,7 +215,13 @@ export default function LocationMapView({
                   {isEn ? 'Furnishing: ' : 'Nội thất: '}
                   {selectedPoint.furnishing_status
                     ? (isEn
-                        ? (selectedPoint.furnishing_status.toLowerCase().includes('đầy đủ') ? 'Fully furnished' : selectedPoint.furnishing_status.toLowerCase().includes('cơ bản') ? 'Semi furnished' : 'Unfurnished')
+                        ? (selectedPoint.furnishing_status.toLowerCase().includes('cao cấp')
+                            ? 'Luxury furnishing'
+                            : selectedPoint.furnishing_status.toLowerCase().includes('đầy đủ')
+                            ? 'Fully furnished'
+                            : selectedPoint.furnishing_status.toLowerCase().includes('cơ bản')
+                            ? 'Semi-furnished'
+                            : 'Unfurnished')
                         : selectedPoint.furnishing_status)
                     : (isEn ? 'Basic' : 'Cơ bản')}
                 </div>

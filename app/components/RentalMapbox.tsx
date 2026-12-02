@@ -327,12 +327,6 @@ export default function RentalMapbox({
         </button>
       </div>
 
-      {(loading || points.length > 0) && (
-        <div className="mapbox-status-chip" style={{ background: '#fff', borderRadius: 7, boxShadow: '0 2px 8px #0f172a26', color: '#334155', fontSize: 11, fontWeight: 700, left: 16, padding: '7px 10px', position: 'absolute', top: 68, zIndex: 2 }}>
-          {loading ? (lang === 'en' ? 'Loading coordinates...' : 'Đang tải tọa độ...') : (lang === 'en' ? `${points.length.toLocaleString('en-US')} listings · Zoom in for details` : `${points.length.toLocaleString('vi-VN')} tin · Phóng to để xem chi tiết`)}
-        </div>
-      )}
-
       {activePopupPoint && (
         <div style={{ bottom: 18, maxHeight: 'calc(100% - 36px)', maxWidth: 'calc(100% - 36px)', overflowY: 'auto', position: 'absolute', right: 18, zIndex: 2 }}>
           <MapMarkerPopup

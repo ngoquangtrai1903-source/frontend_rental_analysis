@@ -138,12 +138,13 @@ export default function AdvancedAnalyticsView({
       {/* Navigation Filter Tabs - Exactly 3 sections, no subtitles */}
       <div
         className="analysis-section-switcher"
-        role="group"
+        role="tablist"
         aria-label={isEn ? 'Analysis sections' : 'Nhóm phân tích'}
       >
         <button
           type="button"
-          aria-pressed={activeTab === 'dist'}
+          role="tab"
+          aria-selected={activeTab === 'dist'}
           className={`analysis-section-tab ${activeTab === 'dist' ? 'active' : ''}`}
           onClick={() => setActiveTab('dist')}
         >
@@ -153,7 +154,8 @@ export default function AdvancedAnalyticsView({
 
         <button
           type="button"
-          aria-pressed={activeTab === 'location'}
+          role="tab"
+          aria-selected={activeTab === 'location'}
           className={`analysis-section-tab ${activeTab === 'location' ? 'active' : ''}`}
           onClick={() => setActiveTab('location')}
         >
@@ -163,12 +165,13 @@ export default function AdvancedAnalyticsView({
 
         <button
           type="button"
-          aria-pressed={activeTab === 'matrix'}
+          role="tab"
+          aria-selected={activeTab === 'matrix'}
           className={`analysis-section-tab ${activeTab === 'matrix' ? 'active' : ''}`}
           onClick={() => setActiveTab('matrix')}
         >
           <Layers size={16} />
-          <span><strong>{isEn ? 'Furnishing & Correlation' : 'Nội thất & tương quan'}</strong></span>
+          <span><strong>{isEn ? 'Furnishing & Factors' : 'Nội thất & yếu tố giá'}</strong></span>
         </button>
       </div>
 
@@ -228,8 +231,8 @@ export default function AdvancedAnalyticsView({
                   </h3>
                   <p style={{ margin: 0, color: 'var(--muted)', fontSize: '11px' }}>
                     {isEn
-                      ? 'Trend line and Pearson correlation (r) by property type.'
-                      : 'Đường xu hướng và hệ số tương quan (r) theo loại hình.'}
+                      ? 'Trend line showing how rent scales with size by property type.'
+                      : 'Đường xu hướng cho thấy mức giá thay đổi theo diện tích của từng loại hình.'}
                   </p>
                 </div>
                 <ScatterSizePriceChart data={data.scatterSizePrice} lang={lang} />
@@ -328,16 +331,16 @@ export default function AdvancedAnalyticsView({
                 />
               </div>
 
-              {/* MA TRẬN TƯƠNG QUAN SPEARMAN */}
+              {/* MỐI LIÊN HỆ GIỮA CÁC YẾU TỐ */}
               <div className="card" style={{ padding: '24px', background: 'var(--surface-card)' }}>
                 <div style={{ marginBottom: '14px' }}>
                   <h3 style={{ margin: '4px 0', fontSize: '17px' }}>
-                    {isEn ? 'Spearman correlation' : 'Tương quan giữa các yếu tố'}
+                    {isEn ? 'Key price factors' : 'Mối liên hệ giữa các yếu tố'}
                   </h3>
                   <p style={{ margin: 0, color: 'var(--muted)', fontSize: '11px' }}>
                     {isEn
-                      ? 'Relationships between price, size, location and amenities.'
-                      : 'Mối liên hệ giữa giá, diện tích, vị trí và tiện ích (Spearman).'}
+                      ? 'How rent relates to size, location, and amenities.'
+                      : 'Mức độ liên hệ giữa giá thuê với diện tích, vị trí và tiện ích.'}
                   </p>
                 </div>
                 <SpearmanCorrelationHeatmap
@@ -347,7 +350,7 @@ export default function AdvancedAnalyticsView({
                 />
                 <ChartAIExplainer
                   chartId="3.9"
-                  chartTitle={isEn ? 'Spearman correlation' : 'Ma trận tương quan Spearman'}
+                  chartTitle={isEn ? 'Key price factors' : 'Mối liên hệ giữa các yếu tố'}
                   summaryData={{
                     columns: data.corrHeatmap.columns.map((c) => c.label),
                     matrixSample: data.corrHeatmap.matrix.slice(0, 5).map((r) => r.slice(0, 5))

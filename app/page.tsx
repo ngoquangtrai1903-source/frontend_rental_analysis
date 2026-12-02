@@ -8,6 +8,7 @@ import AdvancedAnalyticsView from './components/AdvancedAnalyticsView'
 import PricePredictionView, { translateFurnishing } from './components/PricePredictionView'
 import DashboardCharts from './components/DashboardCharts'
 import DashboardHelp from './components/DashboardHelp'
+import { QuickFilterRibbon, FilterDrawer } from './components/FilterSystem'
 import { useFilterStore } from './store/filterStore'
 import { useTranslation } from './store/languageStore'
 import { translateCategoryName } from './components/MapMarkerPopup'
@@ -29,7 +30,7 @@ const LocationMapView = dynamic(() => import('./components/LocationMapView'), {
     }}>
       <div className="pulse-spinner" style={{ width: '28px', height: '28px' }} />
       <span style={{ fontSize: '13px', color: 'var(--muted)', fontWeight: 600 }}>
-        Đang khởi tạo bản đồ GIS Đà Nẵng...
+        Đang tải bản đồ…
       </span>
     </div>
   )
@@ -43,7 +44,6 @@ import {
   ChevronLeft,
   ChevronRight,
   CircleHelp,
-  Download,
   Filter,
   Home,
   LayoutDashboard,
@@ -51,7 +51,6 @@ import {
   Menu,
   MoreHorizontal,
   RotateCcw,
-  Search,
   Settings2,
   ShieldAlert,
   ShieldCheck,
@@ -61,10 +60,12 @@ import {
   LogIn,
   LogOut,
   Trash2,
-  Scale
+  Scale,
+  LockKeyhole,
+  PanelLeftClose,
+  PanelLeftOpen
 } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
-import { fetchAllRecords, toCsv } from '@/lib/csv'
 import PrivacyPolicyModal from './components/PrivacyPolicyModal'
 import OAuthConsentModal, { getStoredOAuthConsent, clearOAuthConsent } from './components/OAuthConsentModal'
 
@@ -110,6 +111,23 @@ function getProfileAvatarUrl(user: {
   }
 
   return null
+}
+
+function RentIQLogoMark({ size }: { size: number }) {
+  return (
+    <svg
+      aria-hidden="true"
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+    >
+      <path d="M3.5 10.4 12 3.7l8.5 6.7" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M5.8 9.7v10.1h12.4V9.7" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M9 19.8v-5.4h6v5.4" stroke="currentColor" strokeWidth="1.9" strokeLinejoin="round" />
+      <path d="M9.3 12.2v-1.6m2.7 1.6V9.4m2.7 2.8V8.2" stroke="#bfe3ff" strokeWidth="1.4" strokeLinecap="round" />
+    </svg>
+  )
 }
 
 function ProfileAvatar({
@@ -210,6 +228,14 @@ interface RentalRecord {
   furnishing_status: string | null
   flood_risk_label: number | null
   price_per_m2_vnd: number | null
+  has_elevator?: number | null
+  has_balcony?: number | null
+  private_bathroom?: number | null
+  has_parking?: number | null
+  wifi?: number | null
+  has_window?: number | null
+  latitude?: number | null
+  longitude?: number | null
 }
 
 interface KpiData {
@@ -237,6 +263,7 @@ export default function DashboardPage() {
   const [accountMenuOpen, setAccountMenuOpen] = useState(false)
   const [workspaceMenuOpen, setWorkspaceMenuOpen] = useState(false)
   const [userEmail, setUserEmail] = useState<string | null>(null)
+  const [authInitialized, setAuthInitialized] = useState(false)
   const [userAvatarUrl, setUserAvatarUrl] = useState<string | null>(() => {
     try {
       return localStorage.getItem('rentiq.user.avatar.v1') || null
@@ -377,6 +404,7 @@ export default function DashboardPage() {
         const { data, error } = await supabase.auth.getSession()
         if (!mounted) return
         if (error) throw error
+        setAuthInitialized(true)
         if (hadSession && !data.session && !signingOut.current) setAuthMessage('Phiên đăng nhập đã kết thúc. Vui lòng đăng nhập lại.')
         hadSession = Boolean(data.session)
         const email = data.session?.user.email ?? null
@@ -400,12 +428,16 @@ export default function DashboardPage() {
         }
       } catch (error) {
         console.error('Failed to read Supabase auth session:', error)
-        if (mounted) setAuthMessage('Không thể kiểm tra phiên đăng nhập. Kiểm tra kết nối hoặc đăng nhập lại.')
+        if (mounted) {
+          setAuthMessage('Không thể kiểm tra phiên đăng nhập. Kiểm tra kết nối hoặc đăng nhập lại.')
+          setAuthInitialized(true)
+        }
       }
     }
     void checkSession()
     const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
       if (!mounted) return
+      setAuthInitialized(true)
       if (event === 'SIGNED_OUT' && hadSession && !signingOut.current) setAuthMessage('Phiên đăng nhập đã kết thúc. Vui lòng đăng nhập lại.')
       hadSession = Boolean(session)
       const email = session?.user?.email ?? null
@@ -569,8 +601,41 @@ export default function DashboardPage() {
   const [filtering, setFiltering] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [lastRefreshAt, setLastRefreshAt] = useState<Date | null>(null)
-  const [exporting, setExporting] = useState(false)
-  const [exportMessage, setExportMessage] = useState('')
+  const [selectedListing, setSelectedListing] = useState<RentalRecord | null>(null)
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem('rentiq.sidebar.collapsed')
+      if (saved === 'true') setSidebarCollapsed(true)
+    } catch {
+      // Ignore storage access errors
+    }
+  }, [])
+
+  const toggleSidebar = useCallback(() => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev
+      try {
+        window.localStorage.setItem('rentiq.sidebar.collapsed', String(next))
+      } catch {
+        // Ignore storage access errors
+      }
+      return next
+    })
+  }, [])
+
+  // Escape closes open overlays.
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setFilterOpen(false)
+        setSelectedListing(null)
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [])
 
   // Debounce search input
   useEffect(() => {
@@ -775,71 +840,12 @@ export default function DashboardPage() {
     return () => window.clearTimeout(timer)
   }, [settingsLoaded, autoRefresh, filtering, loading, fetchDashboardData])
 
-  // Dynamic conic gradient for price distribution donut chart
-  const donutGradient = useMemo(() => {
-    if (!priceDistribution || priceDistribution.length === 0) {
-      return 'conic-gradient(#3078f0 0% 100%)'
-    }
-    const colors = ['#3078f0', '#53c39c', '#f19a52', '#8977df']
-    let currentPct = 0
-    const parts = priceDistribution.map((item, idx) => {
-      const start = currentPct
-      currentPct += item.percentage
-      const color = colors[idx % colors.length]
-      return `${color} ${start}% ${currentPct}%`
-    })
-    return `conic-gradient(${parts.join(', ')})`
-  }, [priceDistribution])
-
-  // Trend Chart dynamic SVG paths
-  const trendSvgPaths = useMemo(() => {
-    if (!trendData || trendData.length < 2) {
-      return {
-        countPath: 'M0 140 C100 120 200 130 350 90 S550 70 700 20',
-        pricePath: 'M0 160 C100 150 200 140 350 110 S550 90 700 60',
-        labels: ['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7']
-      }
-    }
-
-    const width = 700
-    const height = 135
-    const n = trendData.length
-
-    const counts = trendData.map((d) => d.count)
-    const prices = trendData.map((d) => d.avgPriceMillion)
-
-    const maxCount = Math.max(...counts, 1)
-    const minCount = Math.min(...counts, 0)
-    const maxPrice = Math.max(...prices, 1)
-    const minPrice = Math.min(...prices, 0)
-
-    const countPoints = trendData.map((d, i) => {
-      const x = (i / (n - 1)) * width
-      const ratio = (d.count - minCount) / (maxCount - minCount || 1)
-      const y = height - ratio * (height - 25) - 10
-      return `${x.toFixed(1)},${y.toFixed(1)}`
-    })
-
-    const pricePoints = trendData.map((d, i) => {
-      const x = (i / (n - 1)) * width
-      const ratio = (d.avgPriceMillion - minPrice) / (maxPrice - minPrice || 1)
-      const y = height - ratio * (height - 30) - 15
-      return `${x.toFixed(1)},${y.toFixed(1)}`
-    })
-
-    return {
-      countPath: `M ${countPoints.join(' L ')}`,
-      pricePath: `M ${pricePoints.join(' L ')}`,
-      labels: trendData.map((d) => d.period.slice(5))
-    }
-  }, [trendData])
-
   if (loading && !kpiData) {
     return (
       <main className="app-shell">
         <aside className="sidebar">
           <div className="brand">
-            <div className="brand-mark"><Sparkles size={18} /></div>
+            <div className="brand-mark"><RentIQLogoMark size={18} /></div>
             <span>Rent<span className="brand-accent">IQ</span></span>
           </div>
           <div className="workspace-label">{lang === 'en' ? 'RENTAL MARKET' : 'THỊ TRƯỜNG CHO THUÊ'}</div>
@@ -867,51 +873,65 @@ export default function DashboardPage() {
   return (
     <main className="app-shell">
       {/* Sidebar Navigation */}
-      <aside className="sidebar">
-        <div className="brand">
-          <div className="brand-mark"><Sparkles size={18} /></div>
-          <span>Rent<span className="brand-accent">IQ</span></span>
+      <aside className={`sidebar ${sidebarCollapsed ? 'collapsed' : ''}`}>
+        <div className="sidebar-header-row">
+          <div className="brand">
+            <div className="brand-mark"><RentIQLogoMark size={18} /></div>
+            <span>Rent<span className="brand-accent">IQ</span></span>
+          </div>
+          <button
+            type="button"
+            className="sidebar-collapse-btn"
+            onClick={toggleSidebar}
+            aria-label={sidebarCollapsed ? (lang === 'en' ? 'Expand sidebar' : 'Mở rộng thanh điều hướng') : (lang === 'en' ? 'Collapse sidebar' : 'Thu gọn thanh điều hướng')}
+            title={sidebarCollapsed ? (lang === 'en' ? 'Expand sidebar' : 'Mở rộng thanh bên') : (lang === 'en' ? 'Collapse sidebar' : 'Thu gọn thành biểu tượng')}
+          >
+            {sidebarCollapsed ? <PanelLeftOpen size={15} /> : <PanelLeftClose size={15} />}
+          </button>
         </div>
-        <div className="workspace-label">{lang === 'en' ? 'RENTAL MARKET' : 'THỊ TRƯỜNG CHO THUÊ'}</div>
-        <button className={`workspace-select workspace-button ${workspaceMenuOpen ? 'selected' : ''}`} onClick={() => setWorkspaceMenuOpen(!workspaceMenuOpen)}>
+        <div className="workspace-label">{lang === 'en' ? 'Market scope' : 'Phạm vi dữ liệu'}</div>
+        <div className="workspace-select" title={sidebarCollapsed ? (lang === 'en' ? 'Da Nang Rental Market' : 'Thị trường cho thuê Đà Nẵng') : undefined}>
           <div className="workspace-avatar">DN</div>
           <div>
             <strong>{lang === 'en' ? 'Da Nang' : 'Đà Nẵng'}</strong>
             <small>{lang === 'en' ? 'Rental market' : 'Thị trường cho thuê'}</small>
           </div>
-          <ChevronDown size={15} />
-        </button>
-        {workspaceMenuOpen && <div className="sidebar-popover workspace-popover"><strong>{lang === 'en' ? 'Da Nang' : 'Đà Nẵng'}</strong><span>{lang === 'en' ? 'Rental market' : 'Thị trường cho thuê'}</span><button onClick={() => setWorkspaceMenuOpen(false)}>Đang sử dụng</button></div>}
+        </div>
         <nav className="main-nav">
           {navItems.map((item) => {
             const Icon = item.icon
+            const label = lang === 'en' ? item.labelEn : item.labelVi
             return (
               <button
                 key={item.id}
                 className={`nav-item ${activeNav === item.id ? 'active' : ''}`}
                 onClick={() => setActiveNav(item.id)}
+                title={sidebarCollapsed ? label : undefined}
+                aria-label={label}
               >
                 <Icon size={18} />
-                <span>{lang === 'en' ? item.labelEn : item.labelVi}</span>
+                <span>{label}</span>
                 {item.id === 'Rủi ro ngập lụt' && <span className="nav-dot" />}
               </button>
             )
           })}
         </nav>
         <div className="sidebar-bottom">
-          <button className="nav-item" onClick={openSettings}><Settings2 size={18} /><span>{lang === 'en' ? 'Settings' : 'Cài đặt'}</span></button>
-          <button className="nav-item" onClick={openHelp}><CircleHelp size={18} /><span>{lang === 'en' ? 'Help' : 'Trợ giúp'}</span></button>
+          <button className="nav-item" onClick={openSettings} title={sidebarCollapsed ? (lang === 'en' ? 'Settings' : 'Cài đặt') : undefined}><Settings2 size={18} /><span>{lang === 'en' ? 'Settings' : 'Cài đặt'}</span></button>
+          <button className="nav-item" onClick={openHelp} title={sidebarCollapsed ? (lang === 'en' ? 'Help' : 'Trợ giúp') : undefined}><CircleHelp size={18} /><span>{lang === 'en' ? 'Help' : 'Trợ giúp'}</span></button>
           <button className="nav-item" onClick={() => openPrivacy()} title={lang === 'en' ? 'Privacy Policy (Law 91/2025)' : 'Chính sách bảo mật (Luật 91/2025)'}><ShieldCheck size={18} /><span>{lang === 'en' ? 'Privacy Policy' : 'Chính sách bảo mật'}</span></button>
-          <button className={`user-card ${accountMenuOpen ? 'selected' : ''}`} aria-label="Mở menu tài khoản" onClick={() => setAccountMenuOpen((open) => !open)}>
-            <span className="user-avatar">
-              <ProfileAvatar url={userAvatarUrl} email={userEmail} />
-            </span>
-            <span>
-              <strong>{userEmail ? userEmail.split('@')[0] : 'Chưa đăng nhập'}</strong>
-              <small>{userEmail || 'Tài khoản Google'}</small>
-            </span>
+          {userEmail && (
+            <button className={`user-card ${accountMenuOpen ? 'selected' : ''}`} aria-label="Mở menu tài khoản" title={sidebarCollapsed ? userEmail : undefined} onClick={() => setAccountMenuOpen((open) => !open)}>
+              <span className="user-avatar">
+                <ProfileAvatar url={userAvatarUrl} email={userEmail} />
+              </span>
+              <span>
+                <strong>{userEmail.split('@')[0]}</strong>
+                <small>{userEmail}</small>
+              </span>
               <MoreHorizontal size={17} />
-          </button>
+            </button>
+          )}
         </div>
       </aside>
 
@@ -919,7 +939,7 @@ export default function DashboardPage() {
       <section className="content">
         <header className="topbar">
           <div className="mobile-brand">
-            <div className="brand-mark"><Sparkles size={16} /></div>
+            <div className="brand-mark"><RentIQLogoMark size={16} /></div>
             <strong>Rent<span className="brand-accent">IQ</span></strong>
           </div>
           <div className="breadcrumb">
@@ -938,27 +958,49 @@ export default function DashboardPage() {
               <span className="lang-sep">/</span>
               <span className={lang === 'en' ? 'lang-active' : ''}>EN</span>
             </button>
-            <div className="search-box">
-              <Search size={16} />
-              <input
-                placeholder={lang === 'en' ? 'Search area, category...' : 'Tìm khu vực, loại hình...'}
-                value={searchInput}
-                onChange={(e) => setSearchInput(e.target.value)}
-              />
-              <kbd>⌘ K</kbd>
-            </div>
-            <button className="icon-button" aria-label="Thông báo" title="Thông báo và trạng thái dữ liệu" onClick={() => setNotificationsOpen(!notificationsOpen)}><Bell size={18} /><i /></button>
+            <button
+              type="button"
+              className={`button topbar-filter-btn ${filterOpen ? 'primary' : 'secondary'}`}
+              onClick={() => setFilterOpen((open) => !open)}
+              aria-expanded={filterOpen}
+              title={lang === 'en' ? 'Toggle filters without scrolling' : 'Mở/đóng bộ lọc nhanh'}
+            >
+              <Filter size={15} />
+              <span>{lang === 'en' ? 'Filters' : 'Bộ lọc'}</span>
+              {activeFiltersCount > 0 && (
+                <span className="filter-count">{activeFiltersCount}</span>
+              )}
+            </button>
+            <button className="icon-button" aria-label={lang === 'en' ? 'Notifications' : 'Thông báo'} title={lang === 'en' ? 'Data status' : 'Trạng thái dữ liệu'} onClick={() => setNotificationsOpen(!notificationsOpen)}><Bell size={18} /><i /></button>
             <div className="account-menu-anchor" ref={accountMenuRef}>
-              <button
-                className="top-avatar"
-                aria-label="Mở menu tài khoản"
-                title={userEmail ? `Tài khoản: ${userEmail}` : 'Mở menu tài khoản'}
-                aria-expanded={accountMenuOpen}
-                aria-haspopup="menu"
-                onClick={() => setAccountMenuOpen((open) => !open)}
-              >
-                <ProfileAvatar url={userAvatarUrl} email={userEmail} />
-              </button>
+              {userEmail ? (
+                <button
+                  className="top-avatar"
+                  aria-label={lang === 'en' ? 'Open account menu' : 'Mở menu tài khoản'}
+                  title={`Tài khoản: ${userEmail}`}
+                  aria-expanded={accountMenuOpen}
+                  aria-haspopup="menu"
+                  onClick={() => setAccountMenuOpen((open) => !open)}
+                >
+                  <ProfileAvatar url={userAvatarUrl} email={userEmail} />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="auth-signin-button"
+                  disabled={authLoading}
+                  onClick={handleSignInClick}
+                  aria-label={lang === 'en' ? 'Sign in with Google' : 'Đăng nhập bằng Google'}
+                  title={lang === 'en' ? 'Sign in with Google' : 'Đăng nhập bằng Google'}
+                >
+                  <span className="auth-signin-icon"><LogIn size={15} /></span>
+                  <span className="auth-signin-label">
+                    {authLoading
+                      ? (lang === 'en' ? 'Connecting…' : 'Đang kết nối…')
+                      : (lang === 'en' ? 'Sign in' : 'Đăng nhập')}
+                  </span>
+                </button>
+              )}
               {accountMenuOpen && (
                 <div className="sidebar-popover account-popover" role="menu">
                   {userEmail ? (
@@ -1004,11 +1046,11 @@ export default function DashboardPage() {
           </div>
         </header>
 
-        {notificationsOpen && <div className="quick-popover notification-popover"><strong>Trạng thái dữ liệu</strong>
-          {filtering ? <p><span className="live-dot" /> Đang làm mới dữ liệu…</p> : errorMessage ? <p style={{ color: '#c65361' }}>⚠ Không thể tải dữ liệu: {errorMessage}</p> : <p><span className="live-dot" /> Dữ liệu đã tải xong.</p>}
-          <p>{lastRefreshAt ? `Cập nhật lần cuối: ${lastRefreshAt.toLocaleTimeString('vi-VN')}` : 'Chưa có lần cập nhật thành công.'}</p>
-          {!filtering && !errorMessage && <p>{totalCount.toLocaleString('vi-VN')} tin phù hợp.</p>}
-          <button onClick={() => { setNotificationsOpen(false); void fetchDashboardData() }}>Làm mới ngay</button><button onClick={() => setNotificationsOpen(false)}>Đóng</button>
+        {notificationsOpen && <div className="quick-popover notification-popover"><strong>{lang === 'en' ? 'Data status' : 'Trạng thái dữ liệu'}</strong>
+          {filtering ? <p><span className="live-dot" /> {lang === 'en' ? 'Refreshing data…' : 'Đang làm mới dữ liệu…'}</p> : errorMessage ? <p style={{ color: '#c65361' }}>⚠ {lang === 'en' ? 'Unable to load data: ' : 'Không thể tải dữ liệu: '}{errorMessage}</p> : <p><span className="live-dot" /> {lang === 'en' ? 'Data up to date.' : 'Dữ liệu đã tải xong.'}</p>}
+          <p>{lastRefreshAt ? (lang === 'en' ? `Last updated: ${lastRefreshAt.toLocaleTimeString('en-US')}` : `Cập nhật lần cuối: ${lastRefreshAt.toLocaleTimeString('vi-VN')}`) : (lang === 'en' ? 'Not updated yet.' : 'Chưa có lần cập nhật thành công.')}</p>
+          {!filtering && !errorMessage && <p>{lang === 'en' ? `${totalCount.toLocaleString('en-US')} matching listings.` : `${totalCount.toLocaleString('vi-VN')} tin phù hợp.`}</p>}
+          <button onClick={() => { setNotificationsOpen(false); void fetchDashboardData() }}>{lang === 'en' ? 'Refresh now' : 'Làm mới ngay'}</button><button onClick={() => setNotificationsOpen(false)}>{lang === 'en' ? 'Close' : 'Đóng'}</button>
         </div>}
         {mobileNavOpen && <div className="mobile-nav-popover">
           {navItems.map((item) => <button key={item.id} onClick={() => { setActiveNav(item.id); setMobileNavOpen(false) }}>{lang === 'en' ? item.labelEn : item.labelVi}</button>)}
@@ -1078,7 +1120,7 @@ export default function DashboardPage() {
             </div>
             <div className="settings-status"><span className="live-dot" /> {settingsSaved ? (lang === 'en' ? 'Settings saved on this browser' : 'Cài đặt đã lưu trên trình duyệt này') : (lang === 'en' ? 'Settings apply to this session only' : 'Cài đặt chỉ áp dụng trong phiên này; chưa lưu được trên trình duyệt')}</div>
           </> : <>
-            <div className="modal-heading"><div><span className="modal-eyebrow">{lang === 'en' ? 'USER GUIDE' : 'HƯỚNG DẪN'}</span><h3 id="dashboard-modal-title">{lang === 'en' ? 'Help' : 'Trợ giúp'}</h3></div><button className="modal-close-button" aria-label="Đóng" title="Đóng hướng dẫn" onClick={closeModal}><X size={17} /></button></div>
+            <div className="modal-heading"><div><h3 id="dashboard-modal-title">{lang === 'en' ? 'User Guide' : 'Hướng dẫn sử dụng'}</h3></div><button className="modal-close-button" aria-label={lang === 'en' ? 'Close' : 'Đóng'} title={lang === 'en' ? 'Close guide' : 'Đóng hướng dẫn'} onClick={closeModal}><X size={17} /></button></div>
             <DashboardHelp activeNav={activeNav} lang={lang} />
           </>}
           <button className="button primary modal-action" onClick={closeModal}>{lang === 'en' ? 'Got It' : 'Đã hiểu'}</button>
@@ -1107,77 +1149,9 @@ export default function DashboardPage() {
               >
                 <Sparkles size={16} /> {lang === 'en' ? 'AI Price Prediction' : 'Dự đoán giá AI'}
               </button>
-              <button
-                className="button secondary"
-                disabled={exporting}
-                onClick={async () => {
-                  setExporting(true)
-                  setExportMessage('')
-                  try {
-                    const params = new URLSearchParams(filterQueryString)
-                    params.set('sortBy', sortBy)
-                    params.set('ascending', String(ascending))
-                    const allRecords = await fetchAllRecords<RentalRecord>(params.toString())
-
-                    const datePart = startDate && endDate
-                      ? `${startDate}_${lang === 'en' ? 'to' : 'den'}_${endDate}`
-                      : startDate
-                      ? `${lang === 'en' ? 'from' : 'tu'}_${startDate}`
-                      : endDate
-                      ? `${lang === 'en' ? 'to' : 'den'}_${endDate}`
-                      : (lang === 'en' ? 'all_time' : 'tat_ca')
-                    const exportFileName = `rental_export_${datePart}.csv`
-
-                    const csv = toCsv([
-                      [
-                        lang === 'en' ? 'Posted Date' : 'Ngày đăng',
-                        lang === 'en' ? 'Ward' : 'Khu vực',
-                        lang === 'en' ? 'Category' : 'Loại hình',
-                        lang === 'en' ? 'Price (VND)' : 'Giá (VNĐ)',
-                        lang === 'en' ? 'Size (m²)' : 'Diện tích (m²)'
-                      ],
-                      ...allRecords.map(r => [
-                        r.posted_date ? r.posted_date.slice(0, 10) : '',
-                        r.ward_name,
-                        r.category_name,
-                        r.price_vnd,
-                        r.size_m2
-                      ])
-                    ])
-                    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }))
-                    const a = document.createElement('a')
-                    a.href = url
-                    a.download = exportFileName
-                    document.body.appendChild(a)
-                    a.click()
-                    a.remove()
-                    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
-                    setExportMessage(lang === 'en'
-                      ? `Exported ${allRecords.length.toLocaleString('en-US')} listings to "${exportFileName}".`
-                      : `Đã xuất ${allRecords.length.toLocaleString('vi-VN')} tin vào tệp "${exportFileName}".`)
-                  } catch (error) {
-                    setExportMessage(error instanceof Error ? error.message : (lang === 'en' ? 'Failed to export CSV. Please try again.' : 'Không thể xuất CSV. Vui lòng thử lại.'))
-                  } finally {
-                    setExporting(false)
-                  }
-                }}
-              >
-                <Download size={16} /> {exporting ? (lang === 'en' ? 'Exporting…' : 'Đang xuất…') : (lang === 'en' ? 'Export CSV' : 'Xuất CSV')}
-              </button>
-
-              <button
-                className={`button ${filterOpen ? 'primary' : 'secondary'}`}
-                onClick={() => setFilterOpen(!filterOpen)}
-              >
-                <Filter size={16} /> {lang === 'en' ? 'Filters' : 'Bộ lọc'}
-                {activeFiltersCount > 0 && (
-                  <span className="filter-count">{activeFiltersCount}</span>
-                )}
-              </button>
             </div>
           </div>
 
-          {exportMessage && <p role="status">{exportMessage}</p>}
           {errorMessage && (
             <div style={{
               marginTop: '16px',
@@ -1202,223 +1176,49 @@ export default function DashboardPage() {
             </div>
           )}
 
-          {/* DYNAMIC QUERY FILTER PANEL */}
-          {filterOpen && (
-            <div className="filter-panel">
-              <div className="filter-item">
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <label htmlFor="posted-start">{lang === 'en' ? 'Posted from' : 'Ngày đăng từ'}</label>
-                  {startDate !== DEFAULT_START_DATE && (
-                    <button
-                      type="button"
-                      style={{ background: 'none', border: 'none', color: 'var(--blue)', fontSize: '10px', cursor: 'pointer', padding: 0 }}
-                      onClick={() => { setStartDate(DEFAULT_START_DATE); setPage(1) }}
-                      title="Khôi phục mốc mặc định từ tháng 1/2026"
-                    >
-                      {lang === 'en' ? 'Reset Jan 2026' : 'Về T1/2026'}
-                    </button>
-                  )}
-                  {startDate === DEFAULT_START_DATE && (
-                    <button
-                      type="button"
-                      style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: '10px', cursor: 'pointer', padding: 0 }}
-                      onClick={() => { setStartDate(''); setPage(1) }}
-                      title="Bỏ mốc tháng 1/2026 để xem toàn bộ dữ liệu lịch sử trước 2026"
-                    >
-                      {lang === 'en' ? 'All history' : 'Tất cả lịch sử'}
-                    </button>
-                  )}
-                </div>
-                <input
-                  id="posted-start"
-                  className="filter-control"
-                  type="date"
-                  value={startDate}
-                  max={endDate || todayDate}
-                  onChange={(e) => {
-                    const val = e.target.value
-                    if (val && endDate && val > endDate) return
-                    setStartDate(val)
-                    setPage(1)
-                  }}
-                />
-              </div>
-              <div className="filter-item">
-                <label htmlFor="posted-end">{lang === 'en' ? 'Posted to' : 'Ngày đăng đến'}</label>
-                <input
-                  id="posted-end"
-                  className="filter-control"
-                  type="date"
-                  value={endDate}
-                  min={startDate || undefined}
-                  max={todayDate}
-                  onChange={(e) => {
-                    const val = e.target.value
-                    if (val && ((startDate && val < startDate) || val > todayDate)) return
-                    setEndDate(val)
-                    setPage(1)
-                  }}
-                />
-              </div>
-              <div className="filter-item">
-                <label>{lang === 'en' ? 'Ward/commune' : 'Phường/xã'}</label>
-                <select
-                  className="filter-control"
-                  value={wardFilter}
-                  onChange={(e) => {
-                    setWardFilter(e.target.value)
-                    setPage(1)
-                  }}
-                >
-                  <option value="">{lang === 'en' ? 'All wards/communes' : 'Tất cả phường/xã'}</option>
-                  {WARDS_OPTIONS.map((w) => (
-                    <option key={w} value={w}>{w}</option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="filter-item">
-                <label>{lang === 'en' ? 'Category' : 'Loại hình'}</label>
-                <select
-                  className="filter-control"
-                  value={categoryFilter}
-                  onChange={(e) => {
-                    setCategoryFilter(e.target.value)
-                    setPage(1)
-                  }}
-                >
-                  <option value="">{lang === 'en' ? 'All categories' : 'Tất cả loại hình'}</option>
-                  {CATEGORY_OPTIONS.map((c) => (
-                    <option key={c} value={c}>{translateCategoryName(c, lang === 'en')}</option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="filter-item">
-                <label>{lang === 'en' ? 'Furnishing' : 'Nội thất'}</label>
-                <select
-                  className="filter-control"
-                  value={furnishingFilter}
-                  onChange={(e) => {
-                    setFurnishingFilter(e.target.value)
-                    setPage(1)
-                  }}
-                >
-                  <option value="">{lang === 'en' ? 'All furnishings' : 'Tất cả nội thất'}</option>
-                  {FURNISHING_OPTIONS.map((f) => (
-                    <option key={f} value={f}>{translateFurnishing(f, lang === 'en')}</option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="filter-item">
-                <label>{lang === 'en' ? 'Price Range' : 'Khoảng giá'}</label>
-                <select
-                  className="filter-control"
-                  value={priceRangeFilter}
-                  onChange={(e) => {
-                    setPriceRangeFilter(e.target.value)
-                    setPage(1)
-                  }}
-                >
-                  <option value="">{lang === 'en' ? 'All price ranges' : 'Tất cả mức giá'}</option>
-                  <option value="under_3m">{t('filter.under3m')}</option>
-                  <option value="3m_5m">{t('filter.range3m5m')}</option>
-                  <option value="5m_8m">{t('filter.range5m8m')}</option>
-                  <option value="8m_15m">{t('filter.range8m15m')}</option>
-                  <option value="above_15m">{t('filter.above15m')}</option>
-                </select>
-              </div>
-
-              <div className="filter-item">
-                <label>{lang === 'en' ? 'Area Size' : 'Diện tích'}</label>
-                <select
-                  className="filter-control"
-                  value={sizeRangeFilter}
-                  onChange={(e) => {
-                    setSizeRangeFilter(e.target.value)
-                    setPage(1)
-                  }}
-                >
-                  <option value="">{lang === 'en' ? 'All sizes' : 'Tất cả diện tích'}</option>
-                  <option value="under_20">{t('filter.under20m2')}</option>
-                  <option value="20_35">{t('filter.range20_35m2')}</option>
-                  <option value="35_50">{t('filter.range35_50m2')}</option>
-                  <option value="above_50">{t('filter.above50m2')}</option>
-                </select>
-              </div>
-
-
-              <div className="filter-item">
-                <label>{lang === 'en' ? 'Flood Risk' : 'Rủi ro ngập'}</label>
-                <select
-                  className="filter-control"
-                  value={floodRiskFilter}
-                  onChange={(e) => {
-                    setFloodRiskFilter(e.target.value)
-                    setPage(1)
-                  }}
-                >
-                  <option value="">{lang === 'en' ? 'All risk levels' : 'Tất cả cấp độ'}</option>
-                  <option value="0">{t('risks.low')}</option>
-                  <option value="1">{t('risks.medium')}</option>
-                  <option value="2">{t('risks.high')}</option>
-                </select>
-              </div>
-
-              <div className="filter-item" style={{ minWidth: '220px', flex: '1 1 100%' }}>
-                <label>{lang === 'en' ? 'Essential Amenities' : 'Tiện ích thiết yếu'}</label>
-                <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', paddingTop: '4px' }}>
-                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '11px', cursor: 'pointer', fontWeight: 500, color: 'var(--ink)' }}>
-                    <input
-                      type="checkbox"
-                      checked={reqElevator}
-                      onChange={(e) => { setReqElevator(e.target.checked); setPage(1) }}
-                    />
-                    {t('chips.elevator')}
-                  </label>
-                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '11px', cursor: 'pointer', fontWeight: 500, color: 'var(--ink)' }}>
-                    <input
-                      type="checkbox"
-                      checked={reqBalcony}
-                      onChange={(e) => { setReqBalcony(e.target.checked); setPage(1) }}
-                    />
-                    {t('chips.balcony')}
-                  </label>
-                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '11px', cursor: 'pointer', fontWeight: 500, color: 'var(--ink)' }}>
-                    <input
-                      type="checkbox"
-                      checked={reqPrivateBath}
-                      onChange={(e) => { setReqPrivateBath(e.target.checked); setPage(1) }}
-                    />
-                    {t('chips.privateBath')}
-                  </label>
-                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '11px', cursor: 'pointer', fontWeight: 500, color: 'var(--ink)' }}>
-                    <input
-                      type="checkbox"
-                      checked={reqParking}
-                      onChange={(e) => { setReqParking(e.target.checked); setPage(1) }}
-                    />
-                    {t('chips.parking')}
-                  </label>
-                </div>
-              </div>
-
-              <div className="filter-actions">
-                {activeFiltersCount > 0 && (
-                  <button className="clear-filter" onClick={handleClearFilters}>
-                    <RotateCcw size={14} /> {lang === 'en' ? 'Reset' : 'Đặt lại'}
-                  </button>
-                )}
-                <button className="clear-filter" onClick={() => setFilterOpen(false)}>
-                  <X size={14} /> {lang === 'en' ? 'Close' : 'Đóng'}
-                </button>
-              </div>
-            </div>
-          )}
+          {/* CONTEXT-AWARE QUICK FILTER RIBBON */}
+          <QuickFilterRibbon
+            activeNav={activeNav}
+            lang={lang}
+            filterOpen={filterOpen}
+            setFilterOpen={setFilterOpen}
+            activeFiltersCount={activeFiltersCount}
+            totalCount={totalCount}
+            onResetFilters={handleClearFilters}
+            onPageReset={() => setPage(1)}
+            wardFilter={wardFilter}
+            setWardFilter={setWardFilter}
+            categoryFilter={categoryFilter}
+            setCategoryFilter={setCategoryFilter}
+            furnishingFilter={furnishingFilter}
+            setFurnishingFilter={setFurnishingFilter}
+            priceRangeFilter={priceRangeFilter}
+            setPriceRangeFilter={setPriceRangeFilter}
+            sizeRangeFilter={sizeRangeFilter}
+            setSizeRangeFilter={setSizeRangeFilter}
+            floodRiskFilter={floodRiskFilter}
+            setFloodRiskFilter={setFloodRiskFilter}
+            reqElevator={reqElevator}
+            setReqElevator={setReqElevator}
+            reqBalcony={reqBalcony}
+            setReqBalcony={setReqBalcony}
+            reqPrivateBath={reqPrivateBath}
+            setReqPrivateBath={setReqPrivateBath}
+            reqParking={reqParking}
+            setReqParking={setReqParking}
+            startDate={startDate}
+            setStartDate={setStartDate}
+            endDate={endDate}
+            setEndDate={setEndDate}
+            defaultStartDate={DEFAULT_START_DATE}
+            todayDate={todayDate}
+            wardsOptions={WARDS_OPTIONS}
+            categoryOptions={CATEGORY_OPTIONS}
+            furnishingOptions={FURNISHING_OPTIONS}
+          />
 
           {/* Active Filter Summary */}
-          {activeFiltersCount > 0 && (
+          {activeNav !== 'Dự đoán giá AI' && activeFiltersCount > 0 && (
             <div className="active-filters-wrap" aria-label={lang === 'en' ? 'Active filters' : 'Điều kiện lọc đang áp dụng'}>
               <span style={{ fontSize: '11px', color: 'var(--muted)', fontWeight: 600 }}>
                 {lang === 'en' ? `Active Filters (${activeFiltersCount})` : `Đang lọc (${activeFiltersCount})`}
@@ -1542,7 +1342,49 @@ export default function DashboardPage() {
           )}
 
           {activeNav === 'Dự đoán giá AI' && (
-            <PricePredictionView lang={lang} />
+            !authInitialized ? (
+              <section className="ai-prediction-access ai-prediction-access--loading" role="status" aria-live="polite">
+                <span className="pulse-spinner" />
+                <p>{lang === 'en' ? 'Checking your sign-in status…' : 'Đang kiểm tra trạng thái đăng nhập…'}</p>
+              </section>
+            ) : userEmail ? (
+              <PricePredictionView lang={lang} />
+            ) : (
+              <section className="ai-prediction-access" aria-labelledby="ai-access-title">
+                <div className="ai-access-story">
+                  <div className="ai-access-icon" aria-hidden="true"><Sparkles size={20} /></div>
+                  <p className="ai-access-kicker">{lang === 'en' ? 'RentIQ price model' : 'Mô hình định giá RentIQ'}</p>
+                  <h2 id="ai-access-title">
+                    {lang === 'en' ? 'Estimate rent with local context' : 'Ước tính giá thuê theo bối cảnh địa phương'}
+                  </h2>
+                  <p className="ai-access-description">
+                    {lang === 'en'
+                      ? 'The prediction model combines property details with nearby amenities and Da Nang area patterns.'
+                      : 'Mô hình kết hợp đặc điểm căn nhà với tiện ích lân cận và đặc trưng từng khu vực tại Đà Nẵng.'}
+                  </p>
+                </div>
+                <div className="ai-access-panel">
+                  <div className="ai-access-lock" aria-hidden="true"><LockKeyhole size={18} /></div>
+                  <h3>{lang === 'en' ? 'Sign in to use the model' : 'Đăng nhập để dùng mô hình'}</h3>
+                  <p>
+                    {lang === 'en'
+                      ? 'Your other dashboard views remain available without signing in.'
+                      : 'Các nội dung khác trên bảng điều khiển vẫn xem được mà không cần đăng nhập.'}
+                  </p>
+                  <button
+                    type="button"
+                    className="button primary ai-access-button"
+                    onClick={handleSignInClick}
+                    disabled={authLoading}
+                  >
+                    <LogIn size={16} />
+                    {authLoading
+                      ? (lang === 'en' ? 'Connecting…' : 'Đang kết nối…')
+                      : (lang === 'en' ? 'Sign in with Google' : 'Đăng nhập bằng Google')}
+                  </button>
+                </div>
+              </section>
+            )
           )}
 
           {activeNav === 'Tổng quan' && (
@@ -1586,93 +1428,6 @@ export default function DashboardPage() {
 
                   {/* CHARTS GRID */}
                   <DashboardCharts trend={trendData} distribution={priceDistribution} total={kpiData?.total_listings || 0} lang={lang} />
-                  {/* Legacy chart markup retained below for layout compatibility */}
-                  <section style={{ display: 'none' }} className="main-grid">
-                    {/* SVG Trend Chart */}
-                    <div className="card trend-card">
-                      <CardHeader
-                        title="Xu hướng theo chu kỳ thời gian"
-                        subtitle="Số tin đăng và giá thuê trung bình"
-                        action=""
-                      />
-                      <div className="chart-legend">
-                        <span><i className="legend-blue" /> Tin đăng</span>
-                        <span><i className="legend-orange" /> Giá TB (tr VNĐ)</span>
-                      </div>
-                      <div className="chart-area">
-                        <div className="y-labels">
-                          <span>Cao</span>
-                          <span>TB</span>
-                          <span>Thấp</span>
-                          <span>0</span>
-                        </div>
-                        <div className="line-chart">
-                          <div className="grid-lines">
-                            <i /><i /><i /><i />
-                          </div>
-                          <svg viewBox="0 0 700 135" preserveAspectRatio="none">
-                            <path
-                              d={trendSvgPaths.countPath}
-                              fill="none"
-                              stroke="#3078f0"
-                              strokeWidth="2.5"
-                            />
-                            <path
-                              d={trendSvgPaths.pricePath}
-                              fill="none"
-                              stroke="#f19a52"
-                              strokeWidth="2.5"
-                              strokeDasharray="5 4"
-                            />
-                          </svg>
-                          <div className="x-labels">
-                            {trendSvgPaths.labels.map((lbl, idx) => (
-                              <span key={idx}>T{lbl}</span>
-                            ))}
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Donut Distribution Chart */}
-                    <div className="card distribution-card">
-                      <CardHeader
-                        title="Phân bố khoảng giá"
-                        subtitle="Tỷ trọng theo các phân khúc giá"
-                        action=""
-                      />
-                      <div className="donut-wrap">
-                        <div
-                          className="donut"
-                          style={{ background: donutGradient }}
-                        >
-                          <div className="donut-hole">
-                            <strong>{kpiData?.total_listings.toLocaleString() || '0'}</strong>
-                            <span>tin đăng</span>
-                          </div>
-                        </div>
-                        <div className="donut-legend">
-                          {priceDistribution.map((item, index) => {
-                            const colors = ['#3078f0', '#53c39c', '#f19a52', '#8977df']
-                            return (
-                              <Legend
-                                key={item.label}
-                                color={colors[index % colors.length]}
-                                label={item.label}
-                                value={`${item.percentage}%`}
-                              />
-                            )
-                          })}
-                        </div>
-                      </div>
-                      <div className="insight">
-                        <Sparkles size={16} />
-                        <span>
-                          <strong>Insight:</strong> Phân khúc {priceDistribution[0]?.label || 'chủ đạo'} chiếm {priceDistribution[0]?.percentage || 0}% lượng tin đăng sau khi lọc.
-                        </span>
-                      </div>
-                    </div>
-                  </section>
 
                   {/* BOTTOM GRID: TOP WARDS & PAGINATED LISTINGS */}
                   <section className="bottom-grid">
@@ -1751,11 +1506,11 @@ export default function DashboardPage() {
                       </div>
                       <div className="activity-table" aria-busy={filtering}>
                         <div className="table-head">
-                          <span>{lang === 'en' ? 'AREA' : 'KHU VỰC'}</span>
-                          <span>{lang === 'en' ? 'RENT' : 'GIÁ THUÊ'}</span>
-                          <span>{lang === 'en' ? 'SIZE' : 'DIỆN TÍCH'}</span>
-                          <span>{lang === 'en' ? 'FLOOD RISK' : 'RỦI RO NGẬP'}</span>
-                          <span>{lang === 'en' ? 'POSTED' : 'NGÀY ĐĂNG'}</span>
+                          <span>{lang === 'en' ? 'Area' : 'Khu vực'}</span>
+                          <span>{lang === 'en' ? 'Rent' : 'Giá thuê'}</span>
+                          <span>{lang === 'en' ? 'Size' : 'Diện tích'}</span>
+                          <span>{lang === 'en' ? 'Flood risk' : 'Rủi ro ngập'}</span>
+                          <span>{lang === 'en' ? 'Posted' : 'Ngày đăng'}</span>
                         </div>
                         {filtering ? (
                           <div className="listings-skeleton" role="status" aria-label={lang === 'en' ? 'Loading listings' : 'Đang tải tin đăng'}>
@@ -1779,11 +1534,17 @@ export default function DashboardPage() {
                               r.flood_risk_label === 0 ? 'low' : r.flood_risk_label === 1 ? 'medium' : 'high'
 
                             return (
-                              <div className="table-row" key={`${r.source}_${r.list_id}_${index}`}>
+                              <button
+                                type="button"
+                                className="table-row table-row-interactive"
+                                key={`${r.source}_${r.list_id}_${index}`}
+                                onClick={() => setSelectedListing(r)}
+                                aria-label={`${r.ward_name || 'Da Nang'} — ${r.price_vnd ? `${(r.price_vnd / 1000000).toFixed(1)}M` : 'Negotiable'}`}
+                              >
                                 <div>
                                   <strong>{r.ward_name || 'N/A'}</strong>
-                                  <div style={{ fontSize: '9px', color: 'var(--muted)' }}>
-                                    {r.category_name || (lang === 'en' ? 'Rental Room' : 'Phòng cho thuê')}
+                                  <div style={{ fontSize: '10px', color: 'var(--muted)' }}>
+                                    {translateCategoryName(r.category_name, lang === 'en') || (lang === 'en' ? 'Rental Room' : 'Phòng cho thuê')}
                                   </div>
                                 </div>
                                 <span>
@@ -1792,7 +1553,7 @@ export default function DashboardPage() {
                                 <span>{r.size_m2 ? `${Math.round(r.size_m2)} m²` : 'N/A'}</span>
                                 <span className={`risk ${riskClass}`}>{riskText}</span>
                                 <small>{r.posted_date ? r.posted_date.slice(0, 10) : (lang === 'en' ? 'Recent' : 'Gần đây')}</small>
-                              </div>
+                              </button>
                             )
                           })
                         )}
@@ -1829,9 +1590,134 @@ export default function DashboardPage() {
               </>
             </>
           )}
-          
         </div>
       </section>
+
+      {selectedListing && (
+        <div className="modal-backdrop" onClick={() => setSelectedListing(null)}>
+          <div
+            className="quick-modal listing-detail-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="listing-detail-title"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="modal-heading">
+              <div>
+                <h3 id="listing-detail-title">
+                  {translateCategoryName(selectedListing.category_name, lang === 'en')} · {selectedListing.ward_name || (lang === 'en' ? 'Da Nang' : 'Đà Nẵng')}
+                </h3>
+                <p>
+                  {selectedListing.posted_date
+                    ? `${lang === 'en' ? 'Posted' : 'Ngày đăng'}: ${selectedListing.posted_date.slice(0, 10)}`
+                    : (lang === 'en' ? 'Recent listing' : 'Tin đăng gần đây')}
+                </p>
+              </div>
+              <button
+                type="button"
+                className="modal-close-button"
+                aria-label={lang === 'en' ? 'Close' : 'Đóng'}
+                onClick={() => setSelectedListing(null)}
+              >
+                <X size={17} />
+              </button>
+            </div>
+
+            <div className="listing-detail-grid">
+              <div className="listing-detail-stat">
+                <span>{lang === 'en' ? 'Monthly rent' : 'Giá thuê'}</span>
+                <strong style={{ color: 'var(--blue)' }}>
+                  {selectedListing.price_vnd
+                    ? `${(selectedListing.price_vnd / 1000000).toFixed(2)} ${lang === 'en' ? 'M VND' : 'triệu VNĐ'}`
+                    : (lang === 'en' ? 'Negotiable' : 'Thỏa thuận')}
+                </strong>
+              </div>
+              <div className="listing-detail-stat">
+                <span>{lang === 'en' ? 'Size & unit rate' : 'Diện tích & đơn giá'}</span>
+                <strong>
+                  {selectedListing.size_m2 ? `${Math.round(selectedListing.size_m2)} m²` : 'N/A'}
+                  {selectedListing.price_per_m2_vnd
+                    ? ` · ${Math.round(selectedListing.price_per_m2_vnd / 1000).toLocaleString(lang === 'en' ? 'en-US' : 'vi-VN')}k/m²`
+                    : ''}
+                </strong>
+              </div>
+              <div className="listing-detail-stat">
+                <span>{lang === 'en' ? 'Furnishing' : 'Nội thất'}</span>
+                <strong>{translateFurnishing(selectedListing.furnishing_status || (lang === 'en' ? 'Basic' : 'Cơ bản'), lang === 'en')}</strong>
+              </div>
+              <div className="listing-detail-stat">
+                <span>{lang === 'en' ? 'Flood risk' : 'Rủi ro ngập'}</span>
+                <strong>
+                  {lang === 'en'
+                    ? (selectedListing.flood_risk_label === 0 ? 'Low' : selectedListing.flood_risk_label === 1 ? 'Medium' : 'High')
+                    : (selectedListing.flood_risk_label === 0 ? 'Thấp' : selectedListing.flood_risk_label === 1 ? 'Trung bình' : 'Cao')}
+                </strong>
+              </div>
+            </div>
+
+            <div className="listing-amenities-tags">
+              {selectedListing.has_elevator === 1 && <span className="listing-amenity-tag">{lang === 'en' ? 'Elevator' : 'Thang máy'}</span>}
+              {selectedListing.has_balcony === 1 && <span className="listing-amenity-tag">{lang === 'en' ? 'Balcony' : 'Ban công'}</span>}
+              {selectedListing.private_bathroom === 1 && <span className="listing-amenity-tag">{lang === 'en' ? 'Private bath' : 'Vệ sinh riêng'}</span>}
+              {selectedListing.has_parking === 1 && <span className="listing-amenity-tag">{lang === 'en' ? 'Parking' : 'Chỗ để xe'}</span>}
+              {selectedListing.wifi === 1 && <span className="listing-amenity-tag">Wi-Fi</span>}
+              {selectedListing.has_window === 1 && <span className="listing-amenity-tag">{lang === 'en' ? 'Window' : 'Cửa sổ'}</span>}
+            </div>
+
+            {selectedListing.latitude && selectedListing.longitude && (
+              <a
+                href={`https://www.google.com/maps/search/?api=1&query=${selectedListing.latitude},${selectedListing.longitude}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="button secondary modal-action"
+                style={{ textDecoration: 'none', marginTop: '16px' }}
+              >
+                <MapPin size={15} /> {lang === 'en' ? 'Open location in Google Maps' : 'Xem vị trí trên Google Maps'}
+              </a>
+            )}
+          </div>
+        </div>
+      )}
+
+      <FilterDrawer
+        activeNav={activeNav}
+        lang={lang}
+        filterOpen={filterOpen}
+        setFilterOpen={setFilterOpen}
+        activeFiltersCount={activeFiltersCount}
+        totalCount={totalCount}
+        onResetFilters={handleClearFilters}
+        onPageReset={() => setPage(1)}
+        wardFilter={wardFilter}
+        setWardFilter={setWardFilter}
+        categoryFilter={categoryFilter}
+        setCategoryFilter={setCategoryFilter}
+        furnishingFilter={furnishingFilter}
+        setFurnishingFilter={setFurnishingFilter}
+        priceRangeFilter={priceRangeFilter}
+        setPriceRangeFilter={setPriceRangeFilter}
+        sizeRangeFilter={sizeRangeFilter}
+        setSizeRangeFilter={setSizeRangeFilter}
+        floodRiskFilter={floodRiskFilter}
+        setFloodRiskFilter={setFloodRiskFilter}
+        reqElevator={reqElevator}
+        setReqElevator={setReqElevator}
+        reqBalcony={reqBalcony}
+        setReqBalcony={setReqBalcony}
+        reqPrivateBath={reqPrivateBath}
+        setReqPrivateBath={setReqPrivateBath}
+        reqParking={reqParking}
+        setReqParking={setReqParking}
+        startDate={startDate}
+        setStartDate={setStartDate}
+        endDate={endDate}
+        setEndDate={setEndDate}
+        defaultStartDate={DEFAULT_START_DATE}
+        todayDate={todayDate}
+        wardsOptions={WARDS_OPTIONS}
+        categoryOptions={CATEGORY_OPTIONS}
+        furnishingOptions={FURNISHING_OPTIONS}
+      />
 
       <PrivacyPolicyModal
         isOpen={privacyOpen}

@@ -45,11 +45,7 @@ export const translations = {
 
     // Heading Actions
     pageTitle: 'Bảng Điều Khiển Thị Trường Thuê Đà Nẵng',
-    exportCsv: 'Xuất CSV',
-    exporting: 'Đang xuất…',
     filterButton: 'Bộ lọc',
-    exportSuccess: 'Đã xuất {count} tin theo bộ lọc lúc bấm xuất.',
-    exportFail: 'Không thể xuất CSV. Vui lòng thử lại.',
 
     // Filters
     filter: {
@@ -175,8 +171,7 @@ export const translations = {
       title: 'Trợ giúp',
       currentTabPrefix: 'Bạn đang xem',
       currentTabSuffix: 'Mở từng mục bên dưới để xem hướng dẫn.',
-      filterSearchTitle: 'Bộ lọc và tìm kiếm',
-      exportCsvTitle: 'Xuất CSV'
+      filterSearchTitle: 'Bộ lọc và tìm kiếm'
     },
 
     // Charts
@@ -255,11 +250,7 @@ export const translations = {
 
     // Heading Actions
     pageTitle: 'Da Nang Rental Market Dashboard',
-    exportCsv: 'Export CSV',
-    exporting: 'Exporting…',
     filterButton: 'Filters',
-    exportSuccess: 'Exported {count} listings according to current filters.',
-    exportFail: 'Could not export CSV. Please try again.',
 
     // Filters
     filter: {
@@ -385,8 +376,7 @@ export const translations = {
       title: 'Help & Documentation',
       currentTabPrefix: 'You are viewing',
       currentTabSuffix: 'Expand any topic below for detailed instructions.',
-      filterSearchTitle: 'Filters and Search',
-      exportCsvTitle: 'Export CSV'
+      filterSearchTitle: 'Filters and Search'
     },
 
     // Charts

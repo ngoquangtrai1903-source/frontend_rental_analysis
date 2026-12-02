@@ -647,63 +647,81 @@ export default function PricePredictionView({ lang = 'vi' }: PricePredictionView
   const cbdWarning = useMemo(() => {
     if (cbdError || !currentWardProfile) return null
     if (currentWardProfile.group === 'central' && distToCbd > 6.0) {
-      return `Lưu ý: Phường ${wardName} thuộc khu vực trung tâm, khoảng cách tới CBD thường chỉ từ 0.5 - 4.5km (tối đa ~6km).`
+      return isEn
+        ? `Note: ${wardName} is in the city center; distance to CBD is typically 0.5 – 4.5 km (up to ~6 km).`
+        : `Lưu ý: Phường ${wardName} thuộc khu vực trung tâm, khoảng cách tới CBD thường chỉ từ 0.5 - 4.5km (tối đa ~6km).`
     }
     if (currentWardProfile.group === 'north' && distToCbd < 3.0) {
-      return `Lưu ý: Khu vực ${wardName} thuộc cửa ngõ Tây Bắc, khoảng cách tới trung tâm (CBD) thường từ 5.0 - 12.0km.`
+      return isEn
+        ? `Note: ${wardName} is in the northwest area; distance to CBD is typically 5.0 – 12.0 km.`
+        : `Lưu ý: Khu vực ${wardName} thuộc cửa ngõ Tây Bắc, khoảng cách tới trung tâm (CBD) thường từ 5.0 - 12.0km.`
     }
     return null
-  }, [cbdError, currentWardProfile, distToCbd, wardName])
+  }, [cbdError, currentWardProfile, distToCbd, isEn, wardName])
 
   const beachWarning = useMemo(() => {
     if (beachError || !currentWardProfile) return null
     if (currentWardProfile.group === 'coastal' && distToBeach > 3.0) {
-      return `Lưu ý: Phường ${wardName} nằm ven biển, cự ly ra bãi tắm thông thường chỉ 0.1 - 2.0km.`
+      return isEn
+        ? `Note: ${wardName} is coastal; distance to the beach is typically 0.1 – 2.0 km.`
+        : `Lưu ý: Phường ${wardName} nằm ven biển, cự ly ra bãi tắm thông thường chỉ 0.1 - 2.0km.`
     }
     return null
-  }, [beachError, currentWardProfile, distToBeach, wardName])
+  }, [beachError, currentWardProfile, distToBeach, isEn, wardName])
 
   const beachChoiceWarning = useMemo(() => {
     if (!currentWardProfile) return null
     if (currentWardProfile.group === 'coastal') {
       const farNorthOrWest = ['XuanThieu', 'NamO', 'LangVan']
       if (farNorthOrWest.includes(nearestBeachCode)) {
-        return `Gợi ý: Khu vực ${wardName} gần bãi Mỹ Khê, Phạm Văn Đồng hoặc Tiên Sa hơn.`
+        return isEn
+          ? `Tip: ${wardName} is closer to My Khe, Pham Van Dong, or Tien Sa beach.`
+          : `Gợi ý: Khu vực ${wardName} gần bãi Mỹ Khê, Phạm Văn Đồng hoặc Tiên Sa hơn.`
       }
     } else if (currentWardProfile.group === 'north') {
       const southBeaches = ['NonNuoc', 'TanTra', 'BacMyAn', 'SonThuy']
       if (southBeaches.includes(nearestBeachCode)) {
-        return `Gợi ý: Khu vực Hòa Khánh/Liên Chiểu gần bãi Xuân Thiều, Nam Ô hoặc Thanh Bình hơn.`
+        return isEn
+          ? `Tip: Hoa Khanh / Lien Chieu is closer to Xuan Thieu, Nam O, or Thanh Binh beach.`
+          : `Gợi ý: Khu vực Hòa Khánh/Liên Chiểu gần bãi Xuân Thiều, Nam Ô hoặc Thanh Bình hơn.`
       }
     } else if (currentWardProfile.group === 'southeast') {
       const northBeaches = ['XuanThieu', 'NamO', 'LangVan', 'ThanhBinh']
       if (northBeaches.includes(nearestBeachCode)) {
-        return `Gợi ý: Phía Ngũ Hành Sơn giáp các bãi tắm: Bắc Mỹ An, Non Nước, Sơn Thủy, Tân Trà.`
+        return isEn
+          ? `Tip: Ngu Hanh Son borders Bac My An, Non Nuoc, Son Thuy, and Tan Tra beaches.`
+          : `Gợi ý: Phía Ngũ Hành Sơn giáp các bãi tắm: Bắc Mỹ An, Non Nước, Sơn Thủy, Tân Trà.`
       }
     }
     return null
-  }, [currentWardProfile, nearestBeachCode, wardName])
+  }, [currentWardProfile, isEn, nearestBeachCode, wardName])
 
   const uniWarning = useMemo(() => {
     if (!currentWardProfile) return null
     if (currentWardProfile.group === 'north') {
       const southUnis = ['FPTU', 'VKU', 'SMP']
       if (southUnis.includes(nearestUniCode)) {
-        return `Gợi ý: Cụm ${wardName} gần ĐH Bách Khoa (DUT), ĐH Sư Phạm (UED) hoặc Duy Tân HK hơn so với ${UNI_LABELS[nearestUniCode] || nearestUniCode}.`
+        return isEn
+          ? `Tip: ${wardName} is closer to DUT, UED, or Duy Tan (Hoa Khanh) than ${UNI_LABELS_EN[nearestUniCode] || nearestUniCode}.`
+          : `Gợi ý: Cụm ${wardName} gần ĐH Bách Khoa (DUT), ĐH Sư Phạm (UED) hoặc Duy Tân HK hơn so với ${UNI_LABELS[nearestUniCode] || nearestUniCode}.`
       }
     } else if (currentWardProfile.group === 'southeast') {
       const northUnis = ['DUT', 'UED', 'DTU_HK']
       if (northUnis.includes(nearestUniCode)) {
-        return `Gợi ý: Khu vực Ngũ Hành Sơn / Hòa Xuân gần ĐH Kinh Tế (DUE), ĐH FPT (FPTU), ĐH Việt-Hàn (VKU) hơn.`
+        return isEn
+          ? `Tip: Ngu Hanh Son / Hoa Xuan is closer to DUE, FPTU, and VKU.`
+          : `Gợi ý: Khu vực Ngũ Hành Sơn / Hòa Xuân gần ĐH Kinh Tế (DUE), ĐH FPT (FPTU), ĐH Việt-Hàn (VKU) hơn.`
       }
     } else if (currentWardProfile.group === 'central') {
       const farUnis = ['DUT', 'UED', 'FPTU', 'VKU']
       if (farUnis.includes(nearestUniCode)) {
-        return `Gợi ý: Cụm trung tâm thường gần: ĐH Duy Tân (NVL), ĐH Kinh Tế (DUE), ĐH Kiến Trúc (DAU), Đông Á (UDA), UTE.`
+        return isEn
+          ? `Tip: Central wards are usually closer to DTU (NVL), DUE, DAU, UDA, and UTE.`
+          : `Gợi ý: Cụm trung tâm thường gần: ĐH Duy Tân (NVL), ĐH Kinh Tế (DUE), ĐH Kiến Trúc (DAU), Đông Á (UDA), UTE.`
       }
     }
     return null
-  }, [currentWardProfile, nearestUniCode, wardName])
+  }, [currentWardProfile, isEn, nearestUniCode, wardName])
 
   // Smart defaults handler when ward changes
   const handleWardChange = (newWard: string) => {
@@ -1123,11 +1141,11 @@ export default function PricePredictionView({ lang = 'vi' }: PricePredictionView
           <h2>
             {propertyType === 'apartment'
               ? isEn
-                ? 'AI Apartment / Condo Valuation & SHAP Explainability Engine'
-                : 'Triển Khai Model Dự Đoán Giá Căn Hộ / Chung Cư & Giải Thích SHAP'
+                ? 'Apartment Rent Estimator & Factor Breakdown'
+                : 'Ước tính giá thuê Căn hộ & Yếu tố ảnh hưởng'
               : isEn
-                ? 'AI Rental Room Valuation & SHAP Explainability Engine'
-                : 'Triển Khai Model Dự Đoán Giá Phòng Trọ & Giải Thích SHAP'}
+                ? 'Rental Room Estimator & Factor Breakdown'
+                : 'Ước tính giá thuê Phòng trọ & Yếu tố ảnh hưởng'}
           </h2>
         </div>
 
@@ -1320,8 +1338,8 @@ export default function PricePredictionView({ lang = 'vi' }: PricePredictionView
             {propertyType === 'apartment' && (
               <div className="form-field" style={{ marginBottom: '14px' }}>
                 <label>
-                  <span>{isEn ? 'Number of Bedrooms / Rooms' : 'Số phòng ngủ / Không gian (rooms)'}</span>
-                  <span className="unit">{isEn ? '(Strictly 1, 2, or 3)' : '(Chỉ nhận 1, 2 hoặc 3 phòng)'}</span>
+                  <span>{isEn ? 'Number of bedrooms' : 'Số phòng ngủ / Không gian'}</span>
+                  <span className="unit">{isEn ? '(1, 2, or 3)' : '(1, 2 hoặc 3 phòng)'}</span>
                 </label>
                 <div className="rooms-selector-group">
                   {[1, 2, 3].map((num) => (
@@ -1373,7 +1391,7 @@ export default function PricePredictionView({ lang = 'vi' }: PricePredictionView
                     value={sizeM2}
                     onChange={(e) => setSizeM2(parseFloat(e.target.value) || 0)}
                     className={`form-input ${sizeError ? 'input-error' : ''}`}
-                    placeholder={propertyType === 'apartment' ? 'VD: 60' : 'VD: 25'}
+                    placeholder={propertyType === 'apartment' ? (isEn ? 'e.g. 60' : 'VD: 60') : (isEn ? 'e.g. 25' : 'VD: 25')}
                   />
                 </div>
                 {sizeError && (
@@ -1650,8 +1668,17 @@ export default function PricePredictionView({ lang = 'vi' }: PricePredictionView
               <div className="checkbox-card-group">
                 {/* Balcony */}
                 <div
+                  role="checkbox"
+                  aria-checked={hasBalcony === 1}
+                  tabIndex={0}
                   className={`checkbox-card ${hasBalcony === 1 ? 'checked' : ''}`}
                   onClick={() => setHasBalcony(hasBalcony === 1 ? 0 : 1)}
+                  onKeyDown={(e) => {
+                    if (e.key === ' ' || e.key === 'Enter') {
+                      e.preventDefault()
+                      setHasBalcony(hasBalcony === 1 ? 0 : 1)
+                    }
+                  }}
                 >
                   <div className="icon-box">
                     <Check size={14} style={{ opacity: hasBalcony === 1 ? 1 : 0.3 }} />
@@ -1664,8 +1691,17 @@ export default function PricePredictionView({ lang = 'vi' }: PricePredictionView
 
                 {/* Elevator */}
                 <div
+                  role="checkbox"
+                  aria-checked={hasElevator === 1}
+                  tabIndex={0}
                   className={`checkbox-card ${hasElevator === 1 ? 'checked' : ''}`}
                   onClick={() => setHasElevator(hasElevator === 1 ? 0 : 1)}
+                  onKeyDown={(e) => {
+                    if (e.key === ' ' || e.key === 'Enter') {
+                      e.preventDefault()
+                      setHasElevator(hasElevator === 1 ? 0 : 1)
+                    }
+                  }}
                 >
                   <div className="icon-box">
                     <Check size={14} style={{ opacity: hasElevator === 1 ? 1 : 0.3 }} />
@@ -1678,8 +1714,17 @@ export default function PricePredictionView({ lang = 'vi' }: PricePredictionView
 
                 {/* Window */}
                 <div
+                  role="checkbox"
+                  aria-checked={hasWindow === 1}
+                  tabIndex={0}
                   className={`checkbox-card ${hasWindow === 1 ? 'checked' : ''}`}
                   onClick={() => setHasWindow(hasWindow === 1 ? 0 : 1)}
+                  onKeyDown={(e) => {
+                    if (e.key === ' ' || e.key === 'Enter') {
+                      e.preventDefault()
+                      setHasWindow(hasWindow === 1 ? 0 : 1)
+                    }
+                  }}
                 >
                   <div className="icon-box">
                     <Check size={14} style={{ opacity: hasWindow === 1 ? 1 : 0.3 }} />
@@ -2220,7 +2265,7 @@ export default function PricePredictionView({ lang = 'vi' }: PricePredictionView
                         <tr className="highlight-total">
                           <td>
                             <strong style={{ color: 'var(--blue)' }}>
-                              {isEn ? 'FINAL PREDICTED RENT' : 'GIÁ DỰ ĐOÁN CUỐI CÙNG'}
+                              {isEn ? 'Estimated monthly rent' : 'Giá thuê ước tính'}
                             </strong>
                           </td>
                           <td colSpan={2}>
@@ -2252,8 +2297,8 @@ export default function PricePredictionView({ lang = 'vi' }: PricePredictionView
                     <Info size={15} style={{ color: 'var(--blue)', flexShrink: 0 }} />
                     <span>
                       {isEn
-                        ? 'SHAP explains how each factor raises or lowers the estimate relative to the model baseline.'
-                        : 'SHAP cho biết từng yếu tố làm tăng hay giảm giá so với mức cơ sở của mô hình.'}
+                        ? 'Each factor shows how much it raises or lowers the estimate compared to the market baseline.'
+                        : 'Mỗi yếu tố thể hiện mức tăng hoặc giảm giá thuê so với mặt bằng cơ sở.'}
                     </span>
                   </div>
                 </div>
