@@ -22,7 +22,7 @@
     "leaflet": "^1.9.4",
     "lucide-react": "^0.468.0",
     "mapbox-gl": "3.33.0",
-    "next": "latest",
+    "next": "16.5.0",
     "react": "latest",
     "react-dom": "latest",
     "react-leaflet": "^5.0.0",
