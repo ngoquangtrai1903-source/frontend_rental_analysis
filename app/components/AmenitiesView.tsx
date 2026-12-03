@@ -41,15 +41,13 @@ interface AmenityLiftItem {
 
 interface AmenitiesViewProps {
   filterQueryString?: string
-  onCategoryChange: (category: string) => void
   lang?: 'vi' | 'en'
 }
 
-export default function AmenitiesView({ filterQueryString = '', onCategoryChange, lang = 'vi' }: AmenitiesViewProps) {
+export default function AmenitiesView({ filterQueryString = '', lang = 'vi' }: AmenitiesViewProps) {
   const isEn = lang === 'en'
-  const filterCategory = new URLSearchParams(filterQueryString).get('category_name') || 'all'
   const query = useQuery({
-    queryKey: ['amenity-lifts', filterCategory, filterQueryString],
+    queryKey: ['amenity-lifts', filterQueryString],
     queryFn: async ({ signal }) => {
       const params = new URLSearchParams(filterQueryString)
       params.set('mode', 'amenities')
@@ -90,11 +88,6 @@ export default function AmenitiesView({ filterQueryString = '', onCategoryChange
           <h2>
             {isEn ? 'Amenity Value & Rent Impact' : 'Giá trị gia tăng theo tiện ích'}
           </h2>
-          <p>
-            {isEn
-              ? 'Compare average monthly rent with and without each amenity.'
-              : 'So sánh giá thuê trung bình giữa nhóm có và không có tiện ích.'}
-          </p>
         </div>
         <span className="analysis-status">
           <span className="live-dot" />{' '}
@@ -114,36 +107,6 @@ export default function AmenitiesView({ filterQueryString = '', onCategoryChange
           </button>
         </div>
       )}
-
-      {/* Category selector */}
-      <div className="toolbar" style={{ margin: '6px 0 0' }}>
-        <div className="tabs" role="tablist" aria-label={isEn ? 'Property type filter' : 'Lọc theo loại hình'}>
-          <button
-            role="tab"
-            aria-selected={filterCategory === 'all'}
-            className={`tab ${filterCategory === 'all' ? 'active' : ''}`}
-            onClick={() => onCategoryChange('')}
-          >
-            {isEn ? 'All types' : 'Tất cả'}
-          </button>
-          <button
-            role="tab"
-            aria-selected={filterCategory === 'Căn hộ/Chung cư'}
-            className={`tab ${filterCategory === 'Căn hộ/Chung cư' ? 'active' : ''}`}
-            onClick={() => onCategoryChange('Căn hộ/Chung cư')}
-          >
-            {isEn ? 'Apartments' : 'Căn hộ'}
-          </button>
-          <button
-            role="tab"
-            aria-selected={filterCategory === 'Phòng trọ'}
-            className={`tab ${filterCategory === 'Phòng trọ' ? 'active' : ''}`}
-            onClick={() => onCategoryChange('Phòng trọ')}
-          >
-            {isEn ? 'Rental rooms' : 'Phòng trọ'}
-          </button>
-        </div>
-      </div>
 
       {/* Visual Price Lift Chart */}
       {!loading && !query.isError && chartData.length > 0 && (

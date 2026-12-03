@@ -1,32 +1,69 @@
 'use client'
 
-import { useMemo } from 'react'
+import { useMemo, type CSSProperties } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { ShieldAlert, CheckCircle, AlertTriangle, Droplets, TrendingUp, AlertOctagon, RotateCcw } from 'lucide-react'
+import { Droplets, MapPin, RotateCcw, ShieldAlert } from 'lucide-react'
 import {
   Bar,
   BarChart,
   CartesianGrid,
-  Cell,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis
 } from 'recharts'
-import { FloodAuditSummary } from '@/lib/goldQueryService'
+import { FloodAuditSummary, FloodRiskCounts, WardFloodAudit } from '@/lib/floodRisk'
 
 interface FloodRiskViewProps {
   filterQueryString?: string
+  wardFilter?: string
+  floodRiskFilter?: string
   lang?: 'vi' | 'en'
 }
 
-export default function FloodRiskView({ filterQueryString = '', lang = 'vi' }: FloodRiskViewProps) {
+type RiskTierKey = keyof FloodRiskCounts
+
+const riskTiers: Array<{
+  key: RiskTierKey
+  labelVi: string
+  labelEn: string
+  color: string
+}> = [
+  { key: 'low', labelVi: 'Thấp', labelEn: 'Low', color: '#26966d' },
+  { key: 'moderate', labelVi: 'Trung bình', labelEn: 'Moderate', color: '#d58a26' },
+  { key: 'high', labelVi: 'Cao', labelEn: 'High', color: '#c54343' },
+  { key: 'unknown', labelVi: 'Chưa phân loại', labelEn: 'Unclassified', color: '#8290a5' }
+]
+
+function getSelectedRiskKey(value: string): RiskTierKey | null {
+  if (value === '0') return 'low'
+  if (value === '1') return 'moderate'
+  if (value === '2') return 'high'
+  return null
+}
+
+function getWardRiskCount(ward: WardFloodAudit, key: RiskTierKey) {
+  return ward.riskCounts[key]
+}
+
+export default function FloodRiskView({
+  filterQueryString = '',
+  wardFilter = '',
+  floodRiskFilter = '',
+  lang = 'vi'
+}: FloodRiskViewProps) {
   const isEn = lang === 'en'
   const locale = isEn ? 'en-US' : 'vi-VN'
+  const selectedRiskKey = getSelectedRiskKey(floodRiskFilter)
+  const auditFilterQueryString = useMemo(() => {
+    const params = new URLSearchParams(filterQueryString)
+    params.delete('flood_risk_label')
+    return params.toString()
+  }, [filterQueryString])
   const query = useQuery({
-    queryKey: ['flood-risk', filterQueryString],
+    queryKey: ['flood-risk', auditFilterQueryString],
     queryFn: async ({ signal }) => {
-      const url = `/api/gold-query?mode=flood_risk${filterQueryString ? `&${filterQueryString}` : ''}`
+      const url = `/api/gold-query?mode=flood_risk${auditFilterQueryString ? `&${auditFilterQueryString}` : ''}`
       const res = await fetch(url, { signal })
       if (!res.ok) {
         const response = await res.json().catch(() => ({}))
@@ -44,13 +81,19 @@ export default function FloodRiskView({ filterQueryString = '', lang = 'vi' }: F
 
   const wardChartData = useMemo(() => {
     if (!auditData?.wardDetails) return []
-    return auditData.wardDetails.slice(0, 12).map((zone) => ({
-      ward: zone.ward,
-      safeScore: zone.safeScore,
-      status: zone.status,
-      totalRooms: zone.totalRooms
-    }))
-  }, [auditData])
+    const rows = [...auditData.wardDetails]
+    if (selectedRiskKey) {
+      rows.sort((a, b) => getWardRiskCount(b, selectedRiskKey) - getWardRiskCount(a, selectedRiskKey))
+    }
+    return rows.slice(0, 12)
+  }, [auditData, selectedRiskKey])
+  const visibleRiskTiers = selectedRiskKey
+    ? riskTiers.filter((tier) => tier.key === selectedRiskKey)
+    : riskTiers
+  const totalListings = auditData?.totalListings ?? 0
+  const selectedRiskLabel = selectedRiskKey
+    ? riskTiers.find((tier) => tier.key === selectedRiskKey)?.[isEn ? 'labelEn' : 'labelVi']
+    : null
 
   return (
     <div className="workspace-view">
@@ -62,20 +105,11 @@ export default function FloodRiskView({ filterQueryString = '', lang = 'vi' }: F
           <h2>
             {isEn ? 'Flood Risk & Housing Safety' : 'Rủi ro ngập lụt & An toàn khu vực'}
           </h2>
-          <p>
-            {isEn
-              ? 'Based on recorded floods in 2022 and 2025; for reference only, not a real-time forecast.'
-              : 'Tổng hợp từ dữ liệu ngập lịch sử năm 2022 và 2025, mang tính tham khảo theo khu vực.'}
-          </p>
         </div>
-        <span className="analysis-status">
-          <span className="live-dot" />{' '}
-          {loading
-            ? isEn ? 'Loading…' : 'Đang tải…'
-            : auditData
-              ? isEn ? `${auditData.safePercentage}% low-risk` : `${auditData.safePercentage}% rủi ro thấp`
-              : isEn ? 'No data' : 'Chưa có dữ liệu'}
-        </span>
+        <div className="flood-scope-status" aria-live="polite">
+          <strong>{loading ? '…' : totalListings.toLocaleString(locale)}</strong>
+          <span>{isEn ? 'listings match area and other filters' : 'tin khớp khu vực và các điều kiện khác'}</span>
+        </div>
       </div>
 
       {query.isError && (
@@ -87,58 +121,77 @@ export default function FloodRiskView({ filterQueryString = '', lang = 'vi' }: F
         </div>
       )}
 
-      {/* KPI Cards */}
-      <div className="analysis-cards">
-        <div className="card metric-card">
-          <div className="kpi-icon green"><CheckCircle size={17} /></div>
-          <span>{isEn ? 'Low-risk listings' : 'Tin có rủi ro thấp'}</span>
-          <strong>{auditData ? `${auditData.safePercentage}%` : loading ? '...' : '—'}</strong>
-          <small>
-            {auditData
-              ? isEn
-                ? `${auditData.safeCount.toLocaleString(locale)} / ${auditData.totalListings.toLocaleString(locale)} listings`
-                : `${auditData.safeCount.toLocaleString(locale)} / ${auditData.totalListings.toLocaleString(locale)} tin đăng`
-              : loading
-                ? isEn ? 'Calculating…' : 'Đang tính toán…'
-                : query.isError
-                  ? isEn ? 'Failed to load.' : 'Không thể tải dữ liệu.'
-                  : isEn ? 'No data.' : 'Chưa có dữ liệu.'}
-          </small>
-        </div>
-        <div className="card metric-card">
-          <div className="kpi-icon blue"><Droplets size={17} /></div>
-          <span>{isEn ? 'Flood records · 2022 & 2025' : 'Ghi nhận ngập · 2022 & 2025'}</span>
-          <strong>{auditData ? `${(auditData.flood2022Count + auditData.flood2025Count).toLocaleString(locale)} ${isEn ? 'records' : 'lượt'}` : loading ? '...' : '—'}</strong>
-          <small>{isEn ? 'Counted separately for each year' : 'Mỗi năm được tính riêng'}</small>
-        </div>
-        <div className="card metric-card">
-          <div className="kpi-icon orange"><TrendingUp size={17} /></div>
-          <span>{isEn ? 'Rent difference' : 'Chênh lệch giá thuê'}</span>
-          <strong>{auditData ? `-${auditData.floodDiscountPct}%` : loading ? '...' : '—'}</strong>
-          <small>{isEn ? 'Average rent discount vs. low-risk zones' : 'Mức chênh lệch giá trung bình so với vùng an toàn'}</small>
-        </div>
-      </div>
+      <section className="flood-risk-summary" aria-label={isEn ? 'Listings by risk level' : 'Tin đăng theo mức rủi ro'}>
+        {riskTiers.map((tier) => {
+          const count = auditData?.riskCounts[tier.key] ?? 0
+          const percentage = totalListings > 0 ? (count / totalListings) * 100 : 0
+          const isSelected = selectedRiskKey === tier.key
+          return (
+            <article
+              key={tier.key}
+              className={`card flood-risk-metric ${isSelected ? 'selected' : ''}`}
+              style={{ '--flood-tier-color': tier.color } as CSSProperties}
+            >
+              <span className="flood-risk-metric-label">{isEn ? tier.labelEn : tier.labelVi}</span>
+              <strong>{loading ? '…' : count.toLocaleString(locale)}</strong>
+              <small>
+                {loading
+                  ? isEn ? 'Calculating…' : 'Đang tính…'
+                  : `${percentage.toFixed(1)}% ${isEn ? 'of matching listings' : 'trên tổng tin phù hợp'}`}
+              </small>
+            </article>
+          )
+        })}
+      </section>
 
-      {/* Visual Safety Score Chart by Ward */}
+     
+
+      <section className="flood-history-strip" aria-label={isEn ? 'Historical flood records' : 'Ghi nhận ngập lịch sử'}>
+        <div><Droplets size={16} /><span>{isEn ? 'Historical records' : 'Ghi nhận ngập lịch sử'}</span></div>
+        <strong>{isEn ? '2022' : 'Năm 2022'}: {loading ? '…' : (auditData?.flood2022Count ?? 0).toLocaleString(locale)}</strong>
+        <strong>{isEn ? '2025' : 'Năm 2025'}: {loading ? '…' : (auditData?.flood2025Count ?? 0).toLocaleString(locale)}</strong>
+        <small>{isEn ? 'A listing may be recorded in both years.' : 'Một tin có thể được ghi nhận ở cả hai năm.'}</small>
+      </section>
+
       {!loading && !query.isError && wardChartData.length > 0 && (
-        <div className="card" style={{ padding: '18px 20px' }}>
-          <div className="card-header" style={{ marginBottom: '12px' }}>
+        <section className="card flood-chart-card" aria-labelledby="flood-chart-title">
+          <div className="card-header flood-chart-header">
             <div>
-              <h2>{isEn ? 'Low-risk listing share by ward (%)' : 'Tỷ lệ tin rủi ro thấp theo phường (%)'}</h2>
-              <p>{isEn ? 'Higher percentage indicates fewer flood-affected listings' : 'Tỷ lệ càng cao cho thấy khu vực ít bị ảnh hưởng bởi ngập lụt'}</p>
+              <h2 id="flood-chart-title">
+                {selectedRiskKey
+                  ? isEn
+                    ? `${selectedRiskLabel} risk listings by ward`
+                    : `Tin rủi ro ${selectedRiskLabel?.toLowerCase()} theo phường`
+                  : wardFilter
+                    ? isEn ? `Risk mix in ${wardFilter}` : `Cơ cấu rủi ro tại ${wardFilter}`
+                    : isEn ? 'Listings by ward and risk level' : 'Số tin theo phường và mức rủi ro'}
+              </h2>
+              <p>
+                {selectedRiskKey
+                  ? isEn ? 'Bar length is the number of matching listings.' : 'Độ dài thanh là số tin khớp mức rủi ro đã chọn.'
+                  : isEn ? 'Each segment is a listing count; hover or focus to inspect values.' : 'Mỗi phần màu là số tin; di chuột hoặc tập trung để xem số liệu.'}
+              </p>
             </div>
           </div>
-          <div style={{ width: '100%', height: Math.max(200, wardChartData.length * 28) }}>
+          <div className="flood-chart-legend">
+            {visibleRiskTiers.map((tier) => (
+              <span key={tier.key}>
+                <i style={{ backgroundColor: tier.color }} />
+                {isEn ? tier.labelEn : tier.labelVi}
+              </span>
+            ))}
+          </div>
+          <div className="flood-chart" style={{ height: Math.max(220, Math.min(420, wardChartData.length * 38)) }}>
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={wardChartData} layout="vertical" margin={{ top: 4, right: 24, left: 8, bottom: 4 }}>
+              <BarChart data={wardChartData} layout="vertical" margin={{ top: 4, right: 18, left: 4, bottom: 4 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--line, #e8edf5)" horizontal={false} />
                 <XAxis
                   type="number"
-                  domain={[0, 100]}
+                  allowDecimals={false}
                   axisLine={false}
                   tickLine={false}
-                  tick={{ fontSize: 11, fill: 'var(--chart-text-secondary, #64748b)' }}
-                  tickFormatter={(v: number) => `${v}%`}
+                  tick={{ fontSize: 11, fill: 'var(--muted, #64748b)' }}
+                  tickFormatter={(value: number) => value.toLocaleString(locale)}
                 />
                 <YAxis
                   type="category"
@@ -146,122 +199,114 @@ export default function FloodRiskView({ filterQueryString = '', lang = 'vi' }: F
                   width={108}
                   axisLine={false}
                   tickLine={false}
-                  tick={{ fontSize: 11, fill: 'var(--chart-text, #17233d)' }}
+                  tick={{ fontSize: 11, fill: 'var(--ink, #17233d)' }}
                 />
                 <Tooltip
-                  formatter={(value: unknown) => [`${value}%`, isEn ? 'Low-risk share' : 'Tỷ lệ rủi ro thấp']}
+                  formatter={(value: unknown, name: string) => [
+                    `${Number(value).toLocaleString(locale)} ${isEn ? 'listings' : 'tin'}`,
+                    name
+                  ]}
                   contentStyle={{
-                    background: 'var(--surface-card, #ffffff)',
+                    background: 'var(--sidebar, #ffffff)',
                     border: '1px solid var(--line, #e2e8f0)',
-                    borderRadius: '10px',
-                    padding: '8px 12px',
-                    boxShadow: '0 8px 24px rgba(15, 23, 42, 0.12)',
+                    borderRadius: '9px',
                     fontSize: '12px',
-                    color: 'var(--ink, #0f172a)'
+                    color: 'var(--ink, #17233d)'
                   }}
                 />
-                <Bar dataKey="safeScore" radius={[0, 6, 6, 0]} maxBarSize={18}>
-                  {wardChartData.map((entry, idx) => (
-                    <Cell
-                      key={idx}
-                      fill={entry.status === 'safe' ? '#10b981' : entry.status === 'warning' ? '#f59e0b' : '#ef4444'}
-                    />
-                  ))}
-                </Bar>
+                {visibleRiskTiers.map((tier) => (
+                  <Bar
+                    key={tier.key}
+                    dataKey={`riskCounts.${tier.key}`}
+                    name={isEn ? tier.labelEn : tier.labelVi}
+                    stackId={selectedRiskKey ? undefined : 'risk'}
+                    fill={tier.color}
+                    radius={selectedRiskKey ? [0, 5, 5, 0] : undefined}
+                    maxBarSize={20}
+                  />
+                ))}
               </BarChart>
             </ResponsiveContainer>
           </div>
-        </div>
+        </section>
       )}
 
-      {/* Flood Safety List by Ward */}
-      <div className="card flood-panel" style={{ padding: '20px' }}>
+      {/* Per-ward counts make the selected risk level's denominator explicit. */}
+      <section className="card flood-panel">
         <div className="flood-panel-header">
           <div>
-            <h3 style={{ margin: '0 0 4px', fontSize: '15px' }}>
-              {isEn ? 'Flood risk by ward' : 'Chi tiết rủi ro theo phường'}
-            </h3>
-            <p style={{ margin: 0, color: 'var(--muted)', fontSize: '11px' }}>
+            <h3>{isEn ? 'Ward-level breakdown' : 'Chi tiết theo phường'}</h3>
+            <p>
               {isEn
-                ? 'Green: Low risk · Amber: Check locally · Red: Recorded flooding'
-                : 'Xanh: Rủi ro thấp · Vàng: Cần kiểm tra thêm · Đỏ: Có ghi nhận ngập'}
+                ? 'Counts and shares use the matching listings for each ward.'
+                : 'Số tin và tỷ lệ được tính trên tổng tin phù hợp trong từng phường.'}
             </p>
           </div>
-          <button className="clear-filter" onClick={() => void query.refetch()} disabled={query.isFetching}>
+          <button type="button" className="button secondary flood-refresh" onClick={() => void query.refetch()} disabled={query.isFetching}>
             <RotateCcw size={14} className={query.isFetching ? 'spin-icon' : ''} /> {isEn ? 'Refresh' : 'Làm mới'}
           </button>
         </div>
 
-        <div style={{ marginTop: '16px', display: 'grid', gap: '10px' }}>
+        <div className="flood-zone-list">
           {loading ? (
-            <div style={{ padding: '30px', textAlign: 'center', color: 'var(--muted)' }}>
+            <div className="flood-empty" role="status">
               {isEn ? 'Loading ward data…' : 'Đang tải dữ liệu theo phường…'}
             </div>
           ) : query.isError ? null : auditData?.wardDetails.length ? (
-            auditData.wardDetails.map((zone) => (
-              <div
-                key={zone.ward}
-                className={`flood-zone ${zone.status}`}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '14px',
-                  padding: '14px 16px',
-                  border: '1px solid var(--line)',
-                  borderRadius: '10px'
-                }}
-              >
-                <div
-                  className="flood-zone-icon"
-                  style={{
-                    width: '36px',
-                    height: '36px',
-                    borderRadius: '8px',
-                    display: 'grid',
-                    placeItems: 'center'
-                  }}
-                >
-                  {zone.status === 'safe' ? <CheckCircle size={18} /> : zone.status === 'warning' ? <AlertTriangle size={18} /> : <AlertOctagon size={18} />}
-                </div>
-
-                <div style={{ flex: 1 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                    <strong style={{ fontSize: '13px' }}>{zone.ward}</strong>
-                    <span
-                      className="flood-risk-badge"
-                      style={{
-                        fontSize: '10px',
-                        fontWeight: 700,
-                        padding: '2px 7px',
-                        borderRadius: '999px'
-                      }}
-                    >
-                      {zone.status === 'safe' ? (isEn ? 'Low risk' : 'Rủi ro thấp') : zone.status === 'alert' ? (isEn ? 'Recorded flooding' : 'Có ghi nhận ngập') : (isEn ? 'Check locally' : 'Cần kiểm tra thêm')}
-                    </span>
-                    <span style={{ fontSize: '11px', color: 'var(--muted)' }}>
-                      ({zone.totalRooms.toLocaleString(locale)} {isEn ? 'listings' : 'tin đăng'})
-                    </span>
+            auditData.wardDetails.map((zone) => {
+              const focusCount = selectedRiskKey ? zone.riskCounts[selectedRiskKey] : zone.totalRooms
+              const focusPercentage = zone.totalRooms > 0 ? (focusCount / zone.totalRooms) * 100 : 0
+              return (
+                <article key={zone.ward} className="flood-zone">
+                  <div className="flood-zone-heading">
+                    <span className="flood-zone-icon"><MapPin size={17} /></span>
+                    <div className="flood-zone-name">
+                      <strong>{zone.ward}</strong>
+                      <small>{zone.totalRooms.toLocaleString(locale)} {isEn ? 'matching listings' : 'tin phù hợp'}</small>
+                    </div>
+                    <div className="flood-zone-focus">
+                      <strong>{focusCount.toLocaleString(locale)}</strong>
+                      <small>
+                        {selectedRiskKey
+                          ? `${focusPercentage.toFixed(1)}% ${isEn ? `of ${zone.totalRooms} listings` : `trên ${zone.totalRooms} tin`}`
+                          : isEn ? 'listings in scope' : 'tin trong phạm vi lọc'}
+                      </small>
+                    </div>
                   </div>
-                  <p className="flood-zone-note" style={{ margin: '4px 0 0', fontSize: '11px', lineHeight: 1.4 }}>
-                    {isEn ? 'Average rent: ' : 'Giá thuê TB: '}<strong>{zone.avgPriceMillion} {isEn ? 'M/mo' : 'tr/tháng'}</strong> ({zone.avgPpm2.toLocaleString(locale)} {isEn ? 'VND/m²' : 'đ/m²'}).
+                  <div className="flood-zone-breakdown" aria-label={isEn ? `Risk breakdown in ${zone.ward}` : `Phân bố rủi ro tại ${zone.ward}`}>
+                    {riskTiers.map((tier) => {
+                      const count = zone.riskCounts[tier.key]
+                      const percentage = zone.totalRooms > 0 ? (count / zone.totalRooms) * 100 : 0
+                      const isSelected = selectedRiskKey === tier.key
+                      return (
+                        <div
+                          key={tier.key}
+                          className={`flood-zone-tier ${isSelected ? 'selected' : ''}`}
+                          style={{ '--flood-tier-color': tier.color } as CSSProperties}
+                        >
+                          <span>{isEn ? tier.labelEn : tier.labelVi}</span>
+                          <strong>{count.toLocaleString(locale)}</strong>
+                          <small>{percentage.toFixed(1)}%</small>
+                        </div>
+                      )
+                    })}
+                  </div>
+                  <p className="flood-zone-note">
+                    {isEn ? 'Average rent: ' : 'Giá thuê TB: '}
+                    <strong>{zone.avgPriceMillion.toLocaleString(locale)} {isEn ? 'M/month' : 'triệu/tháng'}</strong>
+                    <span> · </span>
+                    {zone.avgPpm2.toLocaleString(locale)} {isEn ? 'VND/m²' : 'đ/m²'}
                   </p>
-                </div>
-
-                <div style={{ textAlign: 'right', minWidth: '90px' }}>
-                  <div className={`flood-score ${zone.status}`} style={{ font: "800 16px 'Manrope', sans-serif" }}>
-                    {zone.safeScore}%
-                  </div>
-                  <small style={{ fontSize: '10px', color: 'var(--muted)' }}>{isEn ? 'Low-risk listings' : 'Tin rủi ro thấp'}</small>
-                </div>
-              </div>
-            ))
+                </article>
+              )
+            })
           ) : (
-            <div role="status" className="chart-empty-state">
+            <div role="status" className="flood-empty">
               {isEn ? 'No data for the selected area and filter conditions.' : 'Chưa có dữ liệu theo khu vực và điều kiện lọc đã chọn.'}
             </div>
           )}
         </div>
-      </div>
+      </section>
     </div>
   )
 }

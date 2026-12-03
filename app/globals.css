@@ -478,21 +478,12 @@
 .dashboard-help ul { padding-left: 20px; margin: 10px 0 0; }
 .dashboard-help li { line-height: 1.65; margin-bottom: 8px; color: var(--ink); }
 .flood-zone { background: var(--surface-subtle, #fafcfe); }
-.flood-zone.safe { --flood-accent: #35a779; --flood-soft: #eaf8f1; }
-.flood-zone.warning { --flood-accent: #d48a43; --flood-soft: #fff4e5; }
-.flood-zone.high { --flood-accent: #c53030; --flood-soft: #fee; }
-.flood-zone-icon { background: var(--flood-soft); color: var(--flood-accent); }
-.flood-risk-badge { background: var(--flood-soft); color: var(--flood-accent); }
+
+.flood-zone-icon { background: #edf4ff; color: var(--blue); }
 .flood-zone-note { color: var(--muted); }
-.flood-score.safe { color: #28a745; }
-.flood-score.warning, .flood-score.high { color: #d48a43; }
 .flood-recommendations { background: var(--surface-subtle, #f8fafc); }
 .dark-mode { --surface-subtle: #202e46; }
-.dark-mode .flood-zone.safe { --flood-soft: #174536; }
-.dark-mode .flood-zone.warning { --flood-soft: #4b3821; }
-.dark-mode .flood-zone.high { --flood-soft: #4a252d; }
-.dark-mode .flood-score.safe { color: #7ad4ac; }
-.dark-mode .flood-score.warning, .dark-mode .flood-score.high { color: #f0bb72; }
+.dark-mode .flood-zone-icon { background: rgba(48, 120, 240, .2); color: #93c5fd; }
 
 .main-grid > .card { min-width: 0; padding: 14px; }
 .chart-frame { height: 130px; min-width: 0; }
@@ -1413,7 +1404,6 @@
   .advisor-result-grid { grid-template-columns: minmax(0, 1fr); }
   .hotspot-controls .button { flex: 1 1 145px; justify-content: center; }
   .flood-zone { align-items: flex-start; flex-wrap: wrap; }
-  .flood-zone > div:nth-last-child(1) { margin-left: auto; }
   .amenity-simulator-options { grid-template-columns: minmax(0, 1fr); }
   .flood-panel-header { align-items: flex-start; flex-direction: column; }
   .activity-table .table-head,
@@ -4318,4 +4308,217 @@
   .ai-access-panel {
     margin: 14px;
   }
+}
+
+.flood-scope-status {
+  display: grid;
+  justify-items: end;
+  gap: 3px;
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 10px;
+  text-align: right;
+}
+.flood-scope-status strong {
+  color: var(--ink);
+  font: 800 20px 'Manrope', sans-serif;
+}
+.flood-risk-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.flood-risk-metric {
+  min-width: 0;
+  display: grid;
+  gap: 5px;
+  padding: 14px 16px;
+  border-top: 3px solid var(--flood-tier-color);
+}
+.flood-risk-metric.selected {
+  border-color: var(--flood-tier-color);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--flood-tier-color) 20%, transparent);
+}
+.flood-risk-metric-label {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 650;
+}
+.flood-risk-metric strong {
+  color: var(--ink);
+  font: 800 24px 'Manrope', sans-serif;
+  letter-spacing: -.5px;
+}
+.flood-risk-metric small {
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.4;
+}
+.flood-filter-note {
+  margin-top: -5px;
+  padding: 10px 13px;
+  border-left: 3px solid var(--blue);
+  border-radius: 0 7px 7px 0;
+  background: #edf4ff;
+  color: #53647e;
+  font-size: 11px;
+  line-height: 1.5;
+}
+.flood-history-strip {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  padding: 11px 14px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--sidebar);
+  color: var(--muted);
+  font-size: 11px;
+}
+.flood-history-strip > div {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--ink);
+  font-weight: 700;
+}
+.flood-history-strip > div svg { color: #3078f0; }
+.flood-history-strip > strong { color: var(--ink); }
+.flood-history-strip > small { margin-left: auto; }
+.flood-chart-card { min-width: 0; padding: 18px 20px; }
+.flood-chart-header { margin-bottom: 8px; }
+.flood-chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin: 10px 0 2px;
+  color: var(--muted);
+  font-size: 10px;
+}
+.flood-chart-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.flood-chart-legend i {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+.flood-chart { width: 100%; min-width: 0; }
+.flood-panel { min-width: 0; padding: 18px 20px; }
+.flood-panel-header h3 {
+  margin: 0 0 4px;
+  color: var(--ink);
+  font: 700 15px 'Manrope', sans-serif;
+}
+.flood-panel-header p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+.flood-refresh { min-height: 34px; }
+.flood-zone-list { display: grid; gap: 10px; margin-top: 16px; }
+.flood-zone {
+  min-width: 0;
+  padding: 13px 15px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--sidebar);
+}
+.flood-zone-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.flood-zone-icon {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  place-items: center;
+  border-radius: 9px;
+  background: #edf4ff;
+  color: var(--blue);
+}
+.flood-zone-name { display: grid; min-width: 0; gap: 3px; }
+.flood-zone-name strong { color: var(--ink); font-size: 12px; }
+.flood-zone-name small,
+.flood-zone-focus small { color: var(--muted); font-size: 10px; }
+.flood-zone-focus {
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+  margin-left: auto;
+  text-align: right;
+}
+.flood-zone-focus strong {
+  color: var(--flood-accent, var(--ink));
+  font: 800 17px 'Manrope', sans-serif;
+}
+.flood-zone-breakdown {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+  margin-top: 12px;
+}
+.flood-zone-tier {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  padding: 8px 9px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  color: var(--muted);
+}
+.flood-zone-tier.selected {
+  border-color: var(--flood-tier-color);
+  box-shadow: inset 0 0 0 1px var(--flood-tier-color);
+}
+.flood-zone-tier span { font-size: 10px; overflow-wrap: anywhere; }
+.flood-zone-tier strong {
+  color: var(--ink);
+  font: 700 14px 'Manrope', sans-serif;
+}
+.flood-zone-tier small { font-size: 10px; }
+.flood-zone-note {
+  margin: 9px 0 0;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.45;
+}
+.flood-zone-note strong { color: var(--ink); }
+.flood-empty {
+  padding: 30px 16px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: center;
+}
+.dark-mode .flood-filter-note {
+  background: rgba(48, 120, 240, .16);
+  color: #c5d6ef;
+}
+.dark-mode .flood-zone-tier.selected {
+  background: rgba(255, 255, 255, .035);
+}
+@media (max-width: 900px) {
+  .flood-risk-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 700px) {
+  .flood-scope-status {
+    justify-items: start;
+    width: 100%;
+    margin-left: 0;
+    text-align: left;
+  }
+  .flood-history-strip { align-items: flex-start; gap: 9px 14px; }
+  .flood-history-strip > small { width: 100%; margin-left: 0; }
+  .flood-chart-card,
+  .flood-panel { padding: 15px 13px; }
+  .flood-zone { padding: 11px; }
+  .flood-zone-breakdown { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

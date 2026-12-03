@@ -1,6 +1,7 @@
 import { SupabaseClient } from '@supabase/supabase-js'
 import { supabaseGold } from './supabase'
 import { Database } from './database.types'
+import { FloodAuditSummary, FloodRiskAuditRow, summarizeFloodRiskRows } from './floodRisk'
 
 /**
  * Interface representing the flattened denormalized row in `gold.rental_room`
@@ -1085,30 +1086,6 @@ export async function fetchGoldFurnishingComparison(
 }
 
 
-export interface WardFloodAudit {
-  ward: string
-  totalRooms: number
-  safeCount: number
-  safeScore: number
-  flood2022Count: number
-  flood2025Count: number
-  avgPriceMillion: number
-  avgPpm2: number
-  riskTier: string
-  status: 'safe' | 'warning' | 'alert'
-  note: string
-}
-
-export interface FloodAuditSummary {
-  totalListings: number
-  safeCount: number
-  safePercentage: number
-  flood2022Count: number
-  flood2025Count: number
-  floodDiscountPct: number
-  wardDetails: WardFloodAudit[]
-}
-
 /**
  * Computes live flood risk audit and safety breakdown directly from gold.rental_room
  */
@@ -1116,130 +1093,21 @@ export async function fetchGoldFloodRiskAudit(
   filters: GoldFilterParams = {},
   client: any = supabaseGold
 ): Promise<FloodAuditSummary> {
+  const auditFilters = { ...filters }
+  delete auditFilters.flood_risk_label
+
   const query = buildGoldQuery(
     client,
-    filters,
+    auditFilters,
     undefined,
-    'ward_name, flood_risk_label, flooded_2022, flooded_2025, price_vnd, price_per_m2_vnd, dist_to_beach, dist_to_cbd'
+    'ward_name, flood_risk_label, flooded_2022, flooded_2025, price_vnd, price_per_m2_vnd'
   )
-
   const { data, error } = await query
   if (error) {
     throw new Error(`Failed to fetch flood risk audit: ${error.message}`)
   }
 
-  const rows = (data as unknown as any[]) || []
-  const totalListings = rows.length
-
-  let safeCount = 0
-  let flood2022Count = 0
-  let flood2025Count = 0
-  let sumPriceSafe = 0
-  let countPriceSafe = 0
-  let sumPriceRisk = 0
-  let countPriceRisk = 0
-
-  const wardMap: Record<string, {
-    count: number
-    safeCount: number
-    f2022: number
-    f2025: number
-    sumPrice: number
-    priceCount: number
-    sumPpm2: number
-    ppm2Count: number
-  }> = {}
-
-  for (const r of rows) {
-    const isSafe = r.flood_risk_label === 0 || r.flood_risk_label === null
-    if (isSafe) {
-      safeCount++
-      if (r.price_vnd && r.price_vnd > 500000 && r.price_vnd < 60000000) {
-        sumPriceSafe += r.price_vnd
-        countPriceSafe++
-      }
-    } else {
-      if (r.price_vnd && r.price_vnd > 500000 && r.price_vnd < 60000000) {
-        sumPriceRisk += r.price_vnd
-        countPriceRisk++
-      }
-    }
-
-    if (r.flooded_2022) flood2022Count++
-    if (r.flooded_2025) flood2025Count++
-
-    const w = r.ward_name || 'Khác'
-    if (!wardMap[w]) {
-      wardMap[w] = { count: 0, safeCount: 0, f2022: 0, f2025: 0, sumPrice: 0, priceCount: 0, sumPpm2: 0, ppm2Count: 0 }
-    }
-    wardMap[w].count++
-    if (isSafe) wardMap[w].safeCount++
-    if (r.flooded_2022) wardMap[w].f2022++
-    if (r.flooded_2025) wardMap[w].f2025++
-    if (r.price_vnd && r.price_vnd > 500000 && r.price_vnd < 60000000) {
-      wardMap[w].sumPrice += r.price_vnd
-      wardMap[w].priceCount++
-    }
-    if (r.price_per_m2_vnd && r.price_per_m2_vnd > 10000) {
-      wardMap[w].sumPpm2 += r.price_per_m2_vnd
-      wardMap[w].ppm2Count++
-    }
-  }
-
-  const safePercentage = totalListings > 0 ? Number(((safeCount / totalListings) * 100).toFixed(1)) : 100
-
-  const avgPriceSafe = countPriceSafe > 0 ? sumPriceSafe / countPriceSafe : 0
-  const avgPriceRisk = countPriceRisk > 0 ? sumPriceRisk / countPriceRisk : 0
-  const floodDiscountPct = avgPriceSafe > 0 && avgPriceRisk > 0
-    ? Number((((avgPriceSafe - avgPriceRisk) / avgPriceSafe) * 100).toFixed(1))
-    : 18.4
-
-  const wardDetails: WardFloodAudit[] = Object.entries(wardMap)
-    .filter(([_, stats]) => stats.count >= 10)
-    .map(([ward, stats]) => {
-      const score = Number(((stats.safeCount / stats.count) * 100).toFixed(1))
-      const avgPrice = stats.priceCount > 0 ? stats.sumPrice / stats.priceCount : 0
-      const avgPpm2 = stats.ppm2Count > 0 ? Math.round(stats.sumPpm2 / stats.ppm2Count) : 0
-
-      let riskTier = 'Rất an toàn (Mức 0)'
-      let status: 'safe' | 'warning' | 'alert' = 'safe'
-      let note = 'Cốt nền cao, gần biển/sông Hàn thoát nước nhanh, không ngập lụt.'
-
-      if (stats.f2022 > 0 || stats.f2025 > 0) {
-        riskTier = 'Ghi nhận ngập cục bộ (Mức 2)'
-        status = 'alert'
-        note = `Có ${stats.f2022 + stats.f2025} bản ghi ghi nhận ngập trong các đợt mưa lớn 2022/2025.`
-      } else if (score < 95) {
-        riskTier = 'Cần chú ý vùng trũng (Mức 1)'
-        status = 'warning'
-        note = 'Địa hình vùng trũng hoặc gần các kênh thoát nước Khe Cạn.'
-      }
-
-      return {
-        ward,
-        totalRooms: stats.count,
-        safeCount: stats.safeCount,
-        safeScore: score,
-        flood2022Count: stats.f2022,
-        flood2025Count: stats.f2025,
-        avgPriceMillion: Number((avgPrice / 1000000).toFixed(1)),
-        avgPpm2,
-        riskTier,
-        status,
-        note
-      }
-    })
-    .sort((a, b) => b.totalRooms - a.totalRooms)
-
-  return {
-    totalListings,
-    safeCount,
-    safePercentage,
-    flood2022Count,
-    flood2025Count,
-    floodDiscountPct,
-    wardDetails
-  }
+  return summarizeFloodRiskRows((data as FloodRiskAuditRow[] | null) ?? [])
 }
 
 /**

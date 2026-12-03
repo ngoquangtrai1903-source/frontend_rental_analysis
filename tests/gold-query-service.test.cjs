@@ -8,10 +8,48 @@ Module._load = function (request, parent, isMain) {
   if (request === './supabase' && parent?.filename.endsWith('lib\\goldQueryService.ts')) {
     return { supabaseGold: {} }
   }
+  if (request === './floodRisk' && parent?.filename.endsWith('lib\\goldQueryService.ts')) {
+    return loadTs('lib/floodRisk.ts')
+  }
   return originalLoad.call(this, request, parent, isMain)
 }
-const { buildGoldQuery, fetchGoldMapCoordinates, fetchGoldRentalPriceInsights, fetchGoldTrendData, fetchGoldWardStats } = loadTs('lib/goldQueryService.ts')
+const { buildGoldQuery, fetchGoldFloodRiskAudit, fetchGoldMapCoordinates, fetchGoldRentalPriceInsights, fetchGoldTrendData, fetchGoldWardStats } = loadTs('lib/goldQueryService.ts')
 Module._load = originalLoad
+
+test('flood risk audit keeps risk levels comparable when a risk filter is selected', async () => {
+  const appliedFilters = []
+  const rows = [
+    { ward_name: 'Hải Châu', flood_risk_label: 0, flooded_2022: false, flooded_2025: false, price_vnd: 3_000_000, price_per_m2_vnd: 120_000 },
+    { ward_name: 'Hải Châu', flood_risk_label: 2, flooded_2022: true, flooded_2025: false, price_vnd: 5_000_000, price_per_m2_vnd: 200_000 }
+  ]
+  const client = {
+    schema() { return this },
+    from() {
+      const query = {
+        select() { return this },
+        eq(column, value) {
+          appliedFilters.push([column, value])
+          return this
+        },
+        order() { return this },
+        then(resolve, reject) {
+          return Promise.resolve({ data: rows, error: null }).then(resolve, reject)
+        }
+      }
+      return query
+    }
+  }
+
+  const result = await fetchGoldFloodRiskAudit({
+    ward_name: 'Hải Châu',
+    flood_risk_label: 2
+  }, client)
+
+  assert.deepEqual(appliedFilters, [['ward_name', 'Hải Châu']])
+  assert.equal(result.totalListings, 2)
+  assert.deepEqual(result.riskCounts, { low: 1, moderate: 0, high: 1, unknown: 0 })
+  assert.equal(result.wardDetails[0].totalRooms, 2)
+})
 
 test('trend fetches every matching page and returns every month', async () => {
   const periods = Array.from({ length: 11 }, (_, index) => {

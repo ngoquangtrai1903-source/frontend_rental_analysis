@@ -9,6 +9,7 @@ const { default: WardPriceBoxPlot } = loadTs('app/components/WardPriceBoxPlot.ts
 const { default: WardPriceHeatmapChart } = loadTs('app/components/WardPriceHeatmapChart.tsx')
 const { clusterMapPoints } = loadTs('lib/mapClustering.ts')
 const { buildWardPriceHeatmap } = loadTs('lib/wardPriceHeatmap.ts')
+const { summarizeFloodRiskRows } = loadTs('lib/floodRisk.ts')
 const { useFilterStore } = loadTs('app/store/filterStore.ts')
 const { default: OAuthConsentModal } = loadTs('app/components/OAuthConsentModal.tsx')
 const { default: PrivacyPolicyModal } = loadTs('app/components/PrivacyPolicyModal.tsx')
@@ -136,6 +137,23 @@ test('ward price heatmap aggregates valid rents and weights each ward by average
   assert.equal(result.data.features[1].properties.heatmap_weight, 0.075)
   assert.equal(result.data.features[2].properties.heatmap_weight, 0.5)
   assert.equal(result.data.features[0].properties.median_price_vnd, 3_000_000)
+})
+
+test('flood risk audit keeps unknown labels separate and returns small filtered wards', () => {
+  const result = summarizeFloodRiskRows([
+    { ward_name: 'Hải Châu', flood_risk_label: 0, flooded_2022: false, flooded_2025: false, price_vnd: 3_000_000, price_per_m2_vnd: 120_000 },
+    { ward_name: 'Hải Châu', flood_risk_label: 1, flooded_2022: true, flooded_2025: false, price_vnd: 4_000_000, price_per_m2_vnd: 160_000 },
+    { ward_name: 'Sơn Trà', flood_risk_label: 2, flooded_2022: false, flooded_2025: true, price_vnd: 5_000_000, price_per_m2_vnd: 200_000 },
+    { ward_name: 'Sơn Trà', flood_risk_label: null, flooded_2022: false, flooded_2025: false, price_vnd: null, price_per_m2_vnd: null }
+  ])
+
+  assert.equal(result.totalListings, 4)
+  assert.deepEqual(result.riskCounts, { low: 1, moderate: 1, high: 1, unknown: 1 })
+  assert.equal(result.flood2022Count, 1)
+  assert.equal(result.flood2025Count, 1)
+  assert.equal(result.wardDetails.length, 2)
+  assert.deepEqual(result.wardDetails[0].riskCounts, { low: 1, moderate: 1, high: 0, unknown: 0 })
+  assert.deepEqual(result.wardDetails[1].riskCounts, { low: 0, moderate: 0, high: 1, unknown: 1 })
 })
 
 test('OAuthConsentModal renders data fields collected and Law 91/2025 citations', () => {
