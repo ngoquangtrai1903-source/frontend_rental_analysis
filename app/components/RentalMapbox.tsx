@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import MapboxMap, { Layer, Marker, NavigationControl, Source, type LayerProps, type MapRef } from 'react-map-gl/mapbox'
 import type { FeatureCollection, Point as GeoJSONPoint } from 'geojson'
 import type { GeoJSONSource, MapLayerMouseEvent } from 'mapbox-gl'
@@ -110,6 +110,8 @@ export default function RentalMapbox({
 }: RentalMapboxProps) {
   const token = process.env.NEXT_PUBLIC_MAPBOX_TOKEN
   const mapRef = useRef<MapRef>(null)
+  const mapWrapperRef = useRef<HTMLDivElement>(null)
+  const resizeObserverRef = useRef<ResizeObserver | null>(null)
   const [showPropertyPins, setShowPropertyPins] = useState(true)
   const [clustering, setClustering] = useState(true)
   const [layerMenuOpen, setLayerMenuOpen] = useState(false)
@@ -143,6 +145,24 @@ export default function RentalMapbox({
         mapBounds.getEast(),
         mapBounds.getNorth()
       ])
+    }
+  }, [])
+
+  const handleMapLoad = useCallback(() => {
+    updateViewport()
+
+    const wrapper = mapWrapperRef.current
+    const map = mapRef.current?.getMap()
+    if (!wrapper || !map || typeof ResizeObserver === 'undefined') return
+
+    resizeObserverRef.current?.disconnect()
+    resizeObserverRef.current = new ResizeObserver(() => map.resize())
+    resizeObserverRef.current.observe(wrapper)
+  }, [updateViewport])
+
+  useEffect(() => {
+    return () => {
+      resizeObserverRef.current?.disconnect()
     }
   }, [])
 
@@ -221,13 +241,13 @@ export default function RentalMapbox({
   } as const
 
   return (
-    <div className="rental-mapbox-wrapper" style={{ border: '1px solid var(--line)', borderRadius: 16, boxShadow: '0 4px 20px #00000014', height: 650, overflow: 'hidden', position: 'relative', width: '100%' }}>
+    <div ref={mapWrapperRef} className="rental-mapbox-wrapper" style={{ border: '1px solid var(--line)', borderRadius: 16, boxShadow: '0 4px 20px #00000014', height: 650, overflow: 'hidden', position: 'relative', width: '100%' }}>
       <MapboxMap
         ref={mapRef}
         mapboxAccessToken={token}
         initialViewState={{ ...DA_NANG_CENTER, zoom: 12 }}
         mapStyle="mapbox://styles/mapbox/streets-v12"
-        onLoad={updateViewport}
+        onLoad={handleMapLoad}
         onMoveEnd={updateViewport}
         interactiveLayerIds={showPropertyPins ? ['rental-clusters', 'rental-unclustered'] : []}
         onClick={handleMapClick}

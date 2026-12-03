@@ -3859,13 +3859,6 @@
   top: 0;
   z-index: 25;
 }
-.topbar-filter-btn {
-  height: 34px;
-  padding: 0 11px;
-  border-radius: 8px;
-  font-size: 12px;
-}
-
 /* Sticky Zero-Scroll Filter Dock */
 .sticky-filter-dock {
   position: sticky;
@@ -4521,4 +4514,8 @@
   .flood-panel { padding: 15px 13px; }
   .flood-zone { padding: 11px; }
   .flood-zone-breakdown { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+.page-wrap--map-view {
+  max-width: none;
 }

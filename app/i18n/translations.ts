@@ -122,7 +122,7 @@ export const translations = {
 
     // Listings Table
     table: {
-      title: 'Danh sách tin đăng thực tế (gold.rental_room)',
+      title: 'Danh sách tin đăng thực tế',
       subtitle: 'Theo bộ lọc hiện tại.',
       listingCol: 'Tin đăng',
       locationCol: 'Khu vực & vị trí',
@@ -327,7 +327,7 @@ export const translations = {
 
     // Listings Table
     table: {
-      title: 'Actual Listings (gold.rental_room)',
+      title: 'Actual Listings',
       subtitle: 'Matching your filters.',
       listingCol: 'Listing',
       locationCol: 'Location & Ward',
