@@ -44,7 +44,6 @@ import {
   ChevronLeft,
   ChevronRight,
   CircleHelp,
-  Filter,
   Home,
   LayoutDashboard,
   MapPin,
@@ -958,19 +957,6 @@ export default function DashboardPage() {
               <span className="lang-sep">/</span>
               <span className={lang === 'en' ? 'lang-active' : ''}>EN</span>
             </button>
-            <button
-              type="button"
-              className={`button topbar-filter-btn ${filterOpen ? 'primary' : 'secondary'}`}
-              onClick={() => setFilterOpen((open) => !open)}
-              aria-expanded={filterOpen}
-              title={lang === 'en' ? 'Toggle filters without scrolling' : 'Mở/đóng bộ lọc nhanh'}
-            >
-              <Filter size={15} />
-              <span>{lang === 'en' ? 'Filters' : 'Bộ lọc'}</span>
-              {activeFiltersCount > 0 && (
-                <span className="filter-count">{activeFiltersCount}</span>
-              )}
-            </button>
             <button className="icon-button" aria-label={lang === 'en' ? 'Notifications' : 'Thông báo'} title={lang === 'en' ? 'Data status' : 'Trạng thái dữ liệu'} onClick={() => setNotificationsOpen(!notificationsOpen)}><Bell size={18} /><i /></button>
             <div className="account-menu-anchor" ref={accountMenuRef}>
               {userEmail ? (
@@ -1126,7 +1112,7 @@ export default function DashboardPage() {
           <button className="button primary modal-action" onClick={closeModal}>{lang === 'en' ? 'Got It' : 'Đã hiểu'}</button>
         </div></div>}
 
-        <div className="page-wrap">
+        <div className={`page-wrap${activeNav === 'Vị trí & khu vực' ? ' page-wrap--map-view' : ''}`}>
           {authMessage && <div role="alert" className="card" style={{ padding: 16, marginBottom: 16 }}>
             <p>{authMessage}</p>
             <button className="button secondary" disabled={authLoading} onClick={handleSignInClick}>{authLoading ? (lang === 'en' ? 'Opening Google…' : 'Đang mở Google…') : (lang === 'en' ? 'Sign In Again' : 'Đăng nhập lại')}</button>
