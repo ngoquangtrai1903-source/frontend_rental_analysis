@@ -1324,13 +1324,14 @@ export default function DashboardPage() {
           {activeNav === 'Tiện ích' && (
             <AmenitiesView
               filterQueryString={filterQueryString}
-              onCategoryChange={(value) => { setCategoryFilter(value); setPage(1) }}
               lang={lang}
             />
           )}
           {activeNav === 'Rủi ro ngập lụt' && (
             <FloodRiskView
               filterQueryString={filterQueryString}
+              wardFilter={wardFilter}
+              floodRiskFilter={floodRiskFilter}
               lang={lang}
             />
           )}
