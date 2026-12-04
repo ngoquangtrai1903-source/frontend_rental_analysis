@@ -241,7 +241,7 @@ export default function RentalMapbox({
   } as const
 
   return (
-    <div ref={mapWrapperRef} className="rental-mapbox-wrapper" style={{ border: '1px solid var(--line)', borderRadius: 16, boxShadow: '0 4px 20px #00000014', height: 650, overflow: 'hidden', position: 'relative', width: '100%' }}>
+    <div ref={mapWrapperRef} className="rental-mapbox-wrapper" style={{ border: '1px solid var(--line)', borderRadius: 16, boxShadow: '0 4px 20px #00000014', overflow: 'hidden', position: 'relative', width: '100%' }}>
       <MapboxMap
         ref={mapRef}
         mapboxAccessToken={token}

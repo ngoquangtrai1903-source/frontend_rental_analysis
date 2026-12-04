@@ -1112,7 +1112,7 @@ export default function DashboardPage() {
           <button className="button primary modal-action" onClick={closeModal}>{lang === 'en' ? 'Got It' : 'Đã hiểu'}</button>
         </div></div>}
 
-        <div className={`page-wrap${activeNav === 'Vị trí & khu vực' ? ' page-wrap--map-view' : ''}`}>
+        <div className="page-wrap">
           {authMessage && <div role="alert" className="card" style={{ padding: 16, marginBottom: 16 }}>
             <p>{authMessage}</p>
             <button className="button secondary" disabled={authLoading} onClick={handleSignInClick}>{authLoading ? (lang === 'en' ? 'Opening Google…' : 'Đang mở Google…') : (lang === 'en' ? 'Sign In Again' : 'Đăng nhập lại')}</button>
