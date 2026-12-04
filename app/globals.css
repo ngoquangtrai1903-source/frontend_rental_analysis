@@ -701,7 +701,7 @@
 }
 
 .rental-mapbox-wrapper {
-  height: 650px;
+  height: clamp(520px, calc(100vh - 150px), 820px);
 }
 
 .heatmap-inspector-ribbon {
@@ -1490,7 +1490,7 @@
 
   /* Mapbox GIS mobile responsive styles */
   .rental-mapbox-wrapper {
-    height: 420px !important;
+    height: 480px !important;
     border-radius: 12px !important;
   }
   .mapbox-layer-control-wrap {
@@ -1539,7 +1539,7 @@
     gap: 4px;
   }
   .rental-mapbox-wrapper {
-    height: 360px !important;
+    height: 460px !important;
   }
 }
 
@@ -4514,8 +4514,4 @@
   .flood-panel { padding: 15px 13px; }
   .flood-zone { padding: 11px; }
   .flood-zone-breakdown { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-
-.page-wrap--map-view {
-  max-width: none;
 }
